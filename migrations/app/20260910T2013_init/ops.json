@@ -1,0 +1,454 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.exchange_rates",
+    "label": "Create table \"exchange_rates\"",
+    "summary": "Creates table \"exchange_rates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "exchange_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"exchange_rates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"exchange_rates\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"exchange_rates\"",
+        "sql": "CREATE TABLE \"public\".\"exchange_rates\" (\n  \"id\" SERIAL NOT NULL,\n  \"pair\" text NOT NULL,\n  \"rate\" numeric(30,18) NOT NULL,\n  \"source\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"exchange_rates\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"exchange_rates\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.prices",
+    "label": "Create table \"prices\"",
+    "summary": "Creates table \"prices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "prices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"prices\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"prices\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"prices\"",
+        "sql": "CREATE TABLE \"public\".\"prices\" (\n  \"asset\" text NOT NULL,\n  \"currency\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"value\" numeric(30,18) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"prices_currency_check_339fc23a\" CHECK (\"currency\" IN ('CHF', 'USD'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"prices\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"prices\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.settings",
+    "label": "Create table \"settings\"",
+    "summary": "Creates table \"settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"settings\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"settings\"",
+        "sql": "CREATE TABLE \"public\".\"settings\" (\n  \"costBasisMethod\" text DEFAULT 'fifo' NOT NULL,\n  \"defaultCurrency\" text DEFAULT 'CHF' NOT NULL,\n  \"exchanges\" text[] NOT NULL,\n  \"id\" int4 DEFAULT 1 NOT NULL,\n  \"platformColor\" text DEFAULT 'green' NOT NULL,\n  \"theme\" text DEFAULT 'dark' NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"wallets\" text[] NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"settings_costBasisMethod_check_06ac8d9c\" CHECK (\"costBasisMethod\" IN ('fifo', 'lifo', 'average_cost')),\n  CONSTRAINT \"settings_defaultCurrency_check_3bec0c7b\" CHECK (\"defaultCurrency\" IN ('CHF', 'USD')),\n  CONSTRAINT \"settings_exchanges_elem_not_null_ff151c76\" CHECK (array_position(\"exchanges\", NULL) IS NULL),\n  CONSTRAINT \"settings_platformColor_check_ccddf661\" CHECK (\"platformColor\" IN ('gray', 'yellow', 'orange', 'red', 'pink', 'purple', 'green', 'dark_green', 'teal', 'cyan', 'azure', 'blue')),\n  CONSTRAINT \"settings_theme_check_f80a9b2a\" CHECK (\"theme\" IN ('light', 'dark', 'system')),\n  CONSTRAINT \"settings_wallets_elem_not_null_e53fed21\" CHECK (array_position(\"wallets\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"settings\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"settings\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.transactions",
+    "label": "Create table \"transactions\"",
+    "summary": "Creates table \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"transactions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"transactions\"",
+        "sql": "CREATE TABLE \"public\".\"transactions\" (\n  \"amount\" numeric(30,18) NOT NULL,\n  \"asset\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"currency\" text,\n  \"date\" timestamptz NOT NULL,\n  \"exchange\" text NOT NULL,\n  \"fee\" numeric(30,18) NOT NULL,\n  \"feeAsset\" text NOT NULL,\n  \"feePricePerUnit\" numeric(30,18),\n  \"fxPair\" text,\n  \"fxRate\" numeric(30,18),\n  \"id\" text NOT NULL,\n  \"notes\" text NOT NULL,\n  \"pricePerUnit\" numeric(30,18) NOT NULL,\n  \"totalValue\" numeric(30,18) NOT NULL,\n  \"type\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"wallet\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"transactions_currency_check_339fc23a\" CHECK (\"currency\" IN ('CHF', 'USD')),\n  CONSTRAINT \"transactions_type_check_3fde0b67\" CHECK (\"type\" IN ('buy', 'sell', 'swap', 'transfer', 'staking_reward', 'airdrop', 'fee_only'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"transactions\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.exchange_rates.exchange_rates_pair_key",
+    "label": "Add unique constraint on \"exchange_rates\" (pair)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "exchange_rates_pair_key",
+        "table": "exchange_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"exchange_rates_pair_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "exchange_rates_pair_key",
+          "public",
+          "\"public\".\"exchange_rates\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"exchange_rates_pair_key\"",
+        "sql": "ALTER TABLE \"public\".\"exchange_rates\" ADD CONSTRAINT \"exchange_rates_pair_key\" UNIQUE (\"pair\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"exchange_rates_pair_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "exchange_rates_pair_key",
+          "public",
+          "\"public\".\"exchange_rates\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.prices.prices_asset_currency_key",
+    "label": "Add unique constraint on \"prices\" (asset, currency)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "prices_asset_currency_key",
+        "table": "prices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"prices_asset_currency_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_asset_currency_key",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"prices_asset_currency_key\"",
+        "sql": "ALTER TABLE \"public\".\"prices\" ADD CONSTRAINT \"prices_asset_currency_key\" UNIQUE (\"asset\", \"currency\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"prices_asset_currency_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_asset_currency_key",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.prices.prices_asset_idx_722d5b64",
+    "label": "Create index \"prices_asset_idx_722d5b64\" on \"prices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "prices_asset_idx_722d5b64",
+        "table": "prices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"prices_asset_idx_722d5b64\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"prices_asset_idx_722d5b64\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"prices_asset_idx_722d5b64\"",
+        "sql": "CREATE INDEX \"prices_asset_idx_722d5b64\" ON \"public\".\"prices\" (\"asset\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"prices_asset_idx_722d5b64\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"prices_asset_idx_722d5b64\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_asset_idx_722d5b64",
+    "label": "Create index \"transactions_asset_idx_722d5b64\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_asset_idx_722d5b64",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_asset_idx_722d5b64\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_asset_idx_722d5b64\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_asset_idx_722d5b64\"",
+        "sql": "CREATE INDEX \"transactions_asset_idx_722d5b64\" ON \"public\".\"transactions\" (\"asset\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_asset_idx_722d5b64\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_asset_idx_722d5b64\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_date_idx_b4ca319c",
+    "label": "Create index \"transactions_date_idx_b4ca319c\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_date_idx_b4ca319c",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_date_idx_b4ca319c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_date_idx_b4ca319c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_date_idx_b4ca319c\"",
+        "sql": "CREATE INDEX \"transactions_date_idx_b4ca319c\" ON \"public\".\"transactions\" (\"date\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_date_idx_b4ca319c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_date_idx_b4ca319c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_exchange_idx_65368838",
+    "label": "Create index \"transactions_exchange_idx_65368838\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_exchange_idx_65368838",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_exchange_idx_65368838\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_exchange_idx_65368838\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_exchange_idx_65368838\"",
+        "sql": "CREATE INDEX \"transactions_exchange_idx_65368838\" ON \"public\".\"transactions\" (\"exchange\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_exchange_idx_65368838\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_exchange_idx_65368838\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.transactions_wallet_idx_df52cf87",
+    "label": "Create index \"transactions_wallet_idx_df52cf87\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_wallet_idx_df52cf87",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_wallet_idx_df52cf87\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_wallet_idx_df52cf87\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"transactions_wallet_idx_df52cf87\"",
+        "sql": "CREATE INDEX \"transactions_wallet_idx_df52cf87\" ON \"public\".\"transactions\" (\"wallet\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_wallet_idx_df52cf87\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_wallet_idx_df52cf87\""
+        ]
+      }
+    ]
+  }
+]

@@ -1,13 +1,8 @@
-import { promises as fs } from "fs";
-import path from "path";
-import type { Transaction } from "@/types";
-import type { Settings } from "@/types";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const TRANSACTIONS_FILE = path.join(DATA_DIR, "transactions.json");
-const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
-const PRICES_FILE = path.join(DATA_DIR, "prices.json");
-const EXCHANGE_RATES_FILE = path.join(DATA_DIR, "exchange-rates.json");
+import type { Numeric } from "@prisma/orm-postgres/target/codec-types";
+import { db } from "@/lib/db";
+import { Temporal } from "@/lib/temporal";
+import type { Settings, Transaction } from "@/types";
+import type { FieldOutputTypes } from "../../prisma/contract.d";
 
 export type PricesMap = Record<string, string>;
 export type PriceCurrency = "CHF" | "USD";
@@ -30,51 +25,217 @@ const DEFAULT_SETTINGS: Settings = {
   platform_color: "green",
 };
 
-async function ensureDataDir(): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+const DEFAULT_EXCHANGE_RATES: ExchangeRatesMap = {
+  "CHF/USD": "0.78",
+  "USD/CHF": "1.28205128",
+};
+
+type TransactionRow = FieldOutputTypes["public"]["Transaction"];
+type SettingsRow = FieldOutputTypes["public"]["Settings"];
+type PriceRow = FieldOutputTypes["public"]["Price"];
+type ExchangeRateRow = FieldOutputTypes["public"]["ExchangeRate"];
+type DataClient = Pick<typeof db, "orm">;
+
+function decimalString(value: unknown): string {
+  if (value == null) return "0";
+  const text = String(value);
+  if (!text.includes(".")) return text;
+  return text.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
-async function writeFileAtomic(filePath: string, payload: string): Promise<void> {
-  const tempPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-  await fs.writeFile(tempPath, payload, "utf-8");
-  await fs.rename(tempPath, filePath);
+function numericAmount(value: string): Numeric<30, 18> {
+  return value as Numeric<30, 18>;
+}
+
+function toIso(value: unknown): string {
+  if (value == null) return new Date(0).toISOString();
+  if (typeof value === "string") return value;
+  if (typeof value === "object" && "toString" in value) {
+    return String(value);
+  }
+  return String(value);
+}
+
+function toInstant(iso: string): Temporal.Instant {
+  try {
+    return Temporal.Instant.from(iso);
+  } catch {
+    return Temporal.Instant.from(new Date(iso).toISOString());
+  }
+}
+
+function mapTransaction(row: TransactionRow): Transaction {
+  const fxPair = row.fxPair;
+  return {
+    id: row.id,
+    date: toIso(row.date),
+    type: row.type,
+    asset: row.asset,
+    amount: decimalString(row.amount),
+    price_per_unit: decimalString(row.pricePerUnit),
+    total_value: decimalString(row.totalValue),
+    fee: decimalString(row.fee),
+    fee_asset: row.feeAsset,
+    ...(row.currency ? { currency: row.currency } : {}),
+    ...(fxPair === "USD/CHF" || fxPair === "CHF/USD" ? { fx_pair: fxPair } : {}),
+    ...(row.fxRate != null ? { fx_rate: decimalString(row.fxRate) } : {}),
+    ...(row.feePricePerUnit != null
+      ? { fee_price_per_unit: decimalString(row.feePricePerUnit) }
+      : {}),
+    wallet: row.wallet,
+    exchange: row.exchange,
+    notes: row.notes,
+  };
+}
+
+function mapSettings(row: SettingsRow): Settings {
+  return {
+    default_currency: row.defaultCurrency,
+    cost_basis_method: row.costBasisMethod,
+    wallets: [...row.wallets],
+    exchanges: [...row.exchanges],
+    theme: row.theme,
+    platform_color: row.platformColor,
+  };
+}
+
+function transactionWriteFields(transaction: Transaction) {
+  return {
+    date: toInstant(transaction.date),
+    type: transaction.type,
+    asset: transaction.asset,
+    amount: numericAmount(transaction.amount),
+    pricePerUnit: numericAmount(transaction.price_per_unit),
+    totalValue: numericAmount(transaction.total_value),
+    fee: numericAmount(transaction.fee),
+    feeAsset: transaction.fee_asset,
+    currency: transaction.currency ?? null,
+    fxPair: transaction.fx_pair ?? null,
+    fxRate: transaction.fx_rate ? numericAmount(transaction.fx_rate) : null,
+    feePricePerUnit: transaction.fee_price_per_unit
+      ? numericAmount(transaction.fee_price_per_unit)
+      : null,
+    wallet: transaction.wallet,
+    exchange: transaction.exchange,
+    notes: transaction.notes,
+  };
+}
+
+function orm(client: DataClient) {
+  return client.orm.public;
 }
 
 export async function readTransactions(): Promise<Transaction[]> {
-  await ensureDataDir();
-  try {
-    const raw = await fs.readFile(TRANSACTIONS_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed as Transaction[];
-  } catch (err) {
-    const code = err instanceof Error && "code" in err ? (err as NodeJS.ErrnoException).code : null;
-    if (code === "ENOENT") return [];
-    throw err;
-  }
+  const rows = await orm(db)
+    .Transaction.orderBy((tx) => tx.date.asc())
+    .all();
+  return rows.map(mapTransaction);
 }
 
-export async function writeTransactions(transactions: Transaction[]): Promise<void> {
-  await ensureDataDir();
-  await writeFileAtomic(TRANSACTIONS_FILE, JSON.stringify(transactions, null, 2));
+export async function getTransactionById(
+  id: string,
+): Promise<Transaction | null> {
+  const row = await orm(db).Transaction.where({ id }).first();
+  return row ? mapTransaction(row) : null;
+}
+
+export async function createTransaction(
+  transaction: Transaction,
+): Promise<Transaction> {
+  const row = await orm(db).Transaction.create({
+    id: transaction.id,
+    ...transactionWriteFields(transaction),
+  });
+  return mapTransaction(row);
+}
+
+export async function updateTransaction(
+  transaction: Transaction,
+): Promise<Transaction | null> {
+  const row = await orm(db)
+    .Transaction.where({ id: transaction.id })
+    .update(transactionWriteFields(transaction));
+  return row ? mapTransaction(row) : null;
+}
+
+export async function deleteTransaction(id: string): Promise<boolean> {
+  const row = await orm(db).Transaction.where({ id }).delete();
+  return row != null;
+}
+
+async function upsertTransaction(
+  client: DataClient,
+  transaction: Transaction,
+): Promise<void> {
+  await orm(client).Transaction.upsert({
+    create: {
+      id: transaction.id,
+      ...transactionWriteFields(transaction),
+    },
+    update: transactionWriteFields(transaction),
+    conflictOn: { id: transaction.id },
+  });
+}
+
+export async function writeTransactions(
+  transactions: Transaction[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const existing = await orm(tx).Transaction.select("id").all();
+    const keep = new Set(transactions.map((item) => item.id));
+    const toDelete = existing
+      .map((row) => row.id)
+      .filter((id) => !keep.has(id));
+    if (toDelete.length > 0) {
+      await orm(tx)
+        .Transaction.where((item) => item.id.in(toDelete))
+        .delete();
+    }
+    for (const transaction of transactions) {
+      await upsertTransaction(tx, transaction);
+    }
+  });
 }
 
 export async function readSettings(): Promise<Settings> {
-  await ensureDataDir();
-  try {
-    const raw = await fs.readFile(SETTINGS_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return { ...DEFAULT_SETTINGS, ...parsed } as Settings;
-  } catch (err) {
-    const code = err instanceof Error && "code" in err ? (err as NodeJS.ErrnoException).code : null;
-    if (code === "ENOENT") return DEFAULT_SETTINGS;
-    throw err;
-  }
+  const row = await orm(db).Settings.where({ id: 1 }).first();
+  if (row) return mapSettings(row);
+  const created = await orm(db).Settings.create({
+    id: 1,
+    defaultCurrency:
+      DEFAULT_SETTINGS.default_currency === "USD" ? "USD" : "CHF",
+    costBasisMethod: DEFAULT_SETTINGS.cost_basis_method,
+    wallets: DEFAULT_SETTINGS.wallets,
+    exchanges: DEFAULT_SETTINGS.exchanges,
+    theme: DEFAULT_SETTINGS.theme,
+    platformColor: DEFAULT_SETTINGS.platform_color,
+  });
+  return mapSettings(created);
 }
 
 export async function writeSettings(settings: Settings): Promise<void> {
-  await ensureDataDir();
-  await writeFileAtomic(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+  const defaultCurrency =
+    settings.default_currency === "USD" ? "USD" : "CHF";
+  await orm(db).Settings.upsert({
+    create: {
+      id: 1,
+      defaultCurrency,
+      costBasisMethod: settings.cost_basis_method,
+      wallets: settings.wallets,
+      exchanges: settings.exchanges,
+      theme: settings.theme,
+      platformColor: settings.platform_color,
+    },
+    update: {
+      defaultCurrency,
+      costBasisMethod: settings.cost_basis_method,
+      wallets: settings.wallets,
+      exchanges: settings.exchanges,
+      theme: settings.theme,
+      platformColor: settings.platform_color,
+    },
+    conflictOn: { id: 1 },
+  });
 }
 
 export async function readPrices(): Promise<PricesMap> {
@@ -87,38 +248,15 @@ export async function readPrices(): Promise<PricesMap> {
 }
 
 export async function readPricesWithCurrency(): Promise<PricesWithCurrencyMap> {
-  await ensureDataDir();
-  try {
-    const raw = await fs.readFile(PRICES_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") return {};
-    const out: PricesWithCurrencyMap = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (k === "updated_at") continue;
-      if (typeof v === "string" && v.trim() !== "") {
-        out[k] = { value: v.trim(), currency: "CHF" };
-      } else if (typeof v === "number" && !Number.isNaN(v)) {
-        out[k] = { value: String(v), currency: "CHF" };
-      } else if (v && typeof v === "object") {
-        const value = (v as { value?: unknown }).value;
-        const currency = (v as { currency?: unknown }).currency;
-        if (
-          (typeof value === "string" && value.trim() !== "") ||
-          (typeof value === "number" && !Number.isNaN(value))
-        ) {
-          out[k] = {
-            value: typeof value === "string" ? value.trim() : String(value),
-            currency: currency === "USD" ? "USD" : "CHF",
-          };
-        }
-      }
-    }
-    return out;
-  } catch (err) {
-    const code = err instanceof Error && "code" in err ? (err as NodeJS.ErrnoException).code : null;
-    if (code === "ENOENT") return {};
-    throw err;
+  const rows: PriceRow[] = await orm(db).Price.all();
+  const out: PricesWithCurrencyMap = {};
+  for (const row of rows) {
+    out[row.asset] = {
+      value: decimalString(row.value),
+      currency: row.currency,
+    };
   }
+  return out;
 }
 
 export async function writePrices(prices: PricesMap): Promise<void> {
@@ -130,68 +268,96 @@ export async function writePrices(prices: PricesMap): Promise<void> {
 }
 
 export async function writePricesWithCurrency(
-  prices: PricesWithCurrencyMap
+  prices: PricesWithCurrencyMap,
 ): Promise<void> {
-  await ensureDataDir();
-  const payload = {
-    ...prices,
-    updated_at: new Date().toISOString(),
-  };
-  await writeFileAtomic(PRICES_FILE, JSON.stringify(payload, null, 2));
+  const now = Temporal.Now.instant();
+  await db.transaction(async (tx) => {
+    const existing: PriceRow[] = await orm(tx).Price.all();
+    const keep = new Set(
+      Object.entries(prices).map(
+        ([asset, entry]) => `${asset}:${entry.currency}`,
+      ),
+    );
+    const toDelete = existing.filter(
+      (row) => !keep.has(`${row.asset}:${row.currency}`),
+    );
+    if (toDelete.length > 0) {
+      await orm(tx)
+        .Price.where((price) =>
+          price.id.in(toDelete.map((row) => row.id)),
+        )
+        .delete();
+    }
+    for (const [asset, entry] of Object.entries(prices)) {
+      await orm(tx).Price.upsert({
+        create: {
+          asset,
+          value: numericAmount(entry.value),
+          currency: entry.currency,
+          updatedAt: now,
+        },
+        update: {
+          value: numericAmount(entry.value),
+          updatedAt: now,
+        },
+        conflictOn: {
+          asset,
+          currency: entry.currency,
+        },
+      });
+    }
+  });
 }
 
 export async function readExchangeRates(): Promise<ExchangeRatesMap> {
-  await ensureDataDir();
-  const defaults: ExchangeRatesMap = {
-    "CHF/USD": "0.78",
-    "USD/CHF": "1.28205128",
+  const rows: ExchangeRateRow[] = await orm(db).ExchangeRate.all();
+  const byPair = Object.fromEntries(rows.map((row) => [row.pair, row]));
+  const chfUsd = byPair["CHF/USD"];
+  const usdChf = byPair["USD/CHF"];
+  return {
+    "CHF/USD": chfUsd
+      ? decimalString(chfUsd.rate)
+      : DEFAULT_EXCHANGE_RATES["CHF/USD"],
+    "USD/CHF": usdChf
+      ? decimalString(usdChf.rate)
+      : DEFAULT_EXCHANGE_RATES["USD/CHF"],
   };
-  try {
-    const raw = await fs.readFile(EXCHANGE_RATES_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const chfUsd = parsed["CHF/USD"];
-    const usdChf = parsed["USD/CHF"];
-    const validChfUsd =
-      (typeof chfUsd === "string" && chfUsd.trim() !== "") ||
-      (typeof chfUsd === "number" && !Number.isNaN(chfUsd));
-    const validUsdChf =
-      (typeof usdChf === "string" && usdChf.trim() !== "") ||
-      (typeof usdChf === "number" && !Number.isNaN(usdChf));
-    return {
-      "CHF/USD": validChfUsd
-        ? String(chfUsd).trim()
-        : defaults["CHF/USD"],
-      "USD/CHF": validUsdChf
-        ? String(usdChf).trim()
-        : defaults["USD/CHF"],
-    };
-  } catch (err) {
-    const code = err instanceof Error && "code" in err ? (err as NodeJS.ErrnoException).code : null;
-    if (code === "ENOENT") return defaults;
-    throw err;
-  }
 }
 
 export async function writeExchangeRates(
-  rates: ExchangeRatesMap
+  rates: ExchangeRatesMap,
 ): Promise<void> {
-  await ensureDataDir();
-  const payload = {
-    ...rates,
-    updated_at: new Date().toISOString(),
-    source: "manual",
-  };
-  await writeFileAtomic(EXCHANGE_RATES_FILE, JSON.stringify(payload, null, 2));
+  const now = Temporal.Now.instant();
+  await db.transaction(async (tx) => {
+    for (const [pair, rate] of Object.entries(rates) as [
+      keyof ExchangeRatesMap,
+      string,
+    ][]) {
+      await orm(tx).ExchangeRate.upsert({
+        create: {
+          pair,
+          rate: numericAmount(rate),
+          updatedAt: now,
+          source: "manual",
+        },
+        update: {
+          rate: numericAmount(rate),
+          updatedAt: now,
+          source: "manual",
+        },
+        conflictOn: { pair },
+      });
+    }
+  });
 }
 
-export async function exportBackup(): Promise<{ transactions: Transaction[]; settings: Settings }> {
+export async function exportBackup(): Promise<{
+  transactions: Transaction[];
+  settings: Settings;
+}> {
   const [transactions, settings] = await Promise.all([
     readTransactions(),
     readSettings(),
   ]);
   return { transactions, settings };
-}
-
-export function getDataDir(): string {
-  return DATA_DIR;
 }

@@ -1,0 +1,114 @@
+// use prisma-next
+
+types {
+  CryptoAmount = Numeric(30, 18)
+}
+
+enum TransactionType {
+  @@type("pg/text@1")
+  buy
+  sell
+  swap
+  transfer
+  staking_reward
+  airdrop
+  fee_only
+}
+
+enum Currency {
+  @@type("pg/text@1")
+  CHF
+  USD
+}
+
+enum CostBasisMethod {
+  @@type("pg/text@1")
+  fifo
+  lifo
+  average_cost
+}
+
+enum Theme {
+  @@type("pg/text@1")
+  light
+  dark
+  system
+}
+
+enum PlatformColor {
+  @@type("pg/text@1")
+  gray
+  yellow
+  orange
+  red
+  pink
+  purple
+  green
+  dark_green
+  teal
+  cyan
+  azure
+  blue
+}
+
+model Transaction {
+  id              String          @id
+  date            DateTime
+  type            TransactionType
+  asset           String
+  amount          CryptoAmount
+  pricePerUnit    CryptoAmount
+  totalValue      CryptoAmount
+  fee             CryptoAmount
+  feeAsset        String
+  currency        Currency?
+  fxPair          String?
+  fxRate          CryptoAmount?
+  feePricePerUnit CryptoAmount?
+  wallet          String
+  exchange        String
+  notes           String
+  createdAt       DateTime        @default(now())
+  updatedAt       temporal.updatedAt()
+
+  @@index([asset])
+  @@index([date])
+  @@index([wallet])
+  @@index([exchange])
+  @@map("transactions")
+}
+
+model Settings {
+  id              Int             @id @default(1)
+  defaultCurrency Currency        @default(CHF)
+  costBasisMethod CostBasisMethod @default(fifo)
+  wallets         String[]
+  exchanges       String[]
+  theme           Theme           @default(dark)
+  platformColor   PlatformColor   @default(green)
+  updatedAt       temporal.updatedAt()
+
+  @@map("settings")
+}
+
+model Price {
+  id        Int          @id @default(autoincrement())
+  asset     String
+  value     CryptoAmount
+  currency  Currency
+  updatedAt DateTime
+
+  @@unique([asset, currency])
+  @@index([asset])
+  @@map("prices")
+}
+
+model ExchangeRate {
+  id        Int          @id @default(autoincrement())
+  pair      String       @unique
+  rate      CryptoAmount
+  updatedAt DateTime
+  source    String
+
+  @@map("exchange_rates")
+}

@@ -14,7 +14,7 @@ import { convertPriceEntryToCurrency, convertTransactionToCurrency } from "@/lib
 /**
  * GET ?prices=BTC:50000,ETH:3000
  * Returns summary, allocation, performance.
- * Price source order: 1) query param, 2) data/prices.json, 3) last tx price per asset.
+ * Price source order: 1) query param, 2) stored prices, 3) last tx price per asset.
  */
 export async function GET(request: Request) {
   try {

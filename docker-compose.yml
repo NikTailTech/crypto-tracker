@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: crypto-tracker-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: crypto
+      POSTGRES_PASSWORD: crypto_dev_password
+      POSTGRES_DB: crypto_tracker
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

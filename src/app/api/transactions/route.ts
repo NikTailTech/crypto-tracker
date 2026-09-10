@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { readTransactions, writeTransactions } from "@/lib/storage";
+import {
+  createTransaction,
+  getTransactionById,
+  readTransactions,
+  updateTransaction,
+} from "@/lib/storage";
 import { validateTransaction } from "@/lib/schemas";
 
 export async function GET() {
@@ -19,16 +24,15 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const transaction = validateTransaction(body);
-    const transactions = await readTransactions();
-    if (transactions.some((t) => t.id === transaction.id)) {
+    const existing = await getTransactionById(transaction.id);
+    if (existing) {
       return NextResponse.json(
         { error: "Transaction with this ID already exists" },
         { status: 409 }
       );
     }
-    transactions.push(transaction);
-    await writeTransactions(transactions);
-    return NextResponse.json(transaction, { status: 201 });
+    const created = await createTransaction(transaction);
+    return NextResponse.json(created, { status: 201 });
   } catch (e) {
     if (e instanceof Error && "issues" in e) {
       return NextResponse.json(
@@ -48,17 +52,14 @@ export async function PUT(request: Request) {
   try {
     const body = await request.json();
     const transaction = validateTransaction(body);
-    const transactions = await readTransactions();
-    const index = transactions.findIndex((t) => t.id === transaction.id);
-    if (index === -1) {
+    const updated = await updateTransaction(transaction);
+    if (!updated) {
       return NextResponse.json(
         { error: "Transaction not found" },
         { status: 404 }
       );
     }
-    transactions[index] = transaction;
-    await writeTransactions(transactions);
-    return NextResponse.json(transaction);
+    return NextResponse.json(updated);
   } catch (e) {
     if (e instanceof Error && "issues" in e) {
       return NextResponse.json(

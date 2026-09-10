@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { readTransactions, writeTransactions } from "@/lib/storage";
+import {
+  deleteTransaction,
+  getTransactionById,
+  updateTransaction,
+} from "@/lib/storage";
 import type { Transaction } from "@/types";
 import { validateTransaction, validateTransactionPartial } from "@/lib/schemas";
 
@@ -9,8 +13,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const transactions = await readTransactions();
-    const tx = transactions.find((t) => t.id === id);
+    const tx = await getTransactionById(id);
     if (!tx) {
       return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
     }
@@ -30,15 +33,13 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const transactions = await readTransactions();
-    const filtered = transactions.filter((t) => t.id !== id);
-    if (filtered.length === transactions.length) {
+    const deleted = await deleteTransaction(id);
+    if (!deleted) {
       return NextResponse.json(
         { error: "Transaction not found" },
         { status: 404 }
       );
     }
-    await writeTransactions(filtered);
     return NextResponse.json({ success: true });
   } catch (e) {
     console.error(e);
@@ -58,17 +59,16 @@ export async function PATCH(
     const body = validateTransactionPartial(
       (await request.json()) as Partial<Transaction>
     );
-    const transactions = await readTransactions();
-    const index = transactions.findIndex((t) => t.id === id);
-    if (index === -1) {
+    const current = await getTransactionById(id);
+    if (!current) {
       return NextResponse.json(
         { error: "Transaction not found" },
         { status: 404 }
       );
     }
-    const updated = validateTransaction({ ...transactions[index], ...body, id });
-    transactions[index] = updated;
-    await writeTransactions(transactions);
+    const updated = await updateTransaction(
+      validateTransaction({ ...current, ...body, id }),
+    );
     return NextResponse.json(updated);
   } catch (e) {
     if (e instanceof Error && "issues" in e) {

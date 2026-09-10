@@ -7,14 +7,20 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postinstall": "prisma skills sync || exit 0",
+    "prisma:emit": "prisma contract emit"
   },
   "dependencies": {
+    "@prisma/orm-postgres": "^8.0.0-rc.9",
     "decimal.js": "^10.6.0",
+    "dotenv": "^17.4.2",
     "next": "16.1.6",
+    "prisma": "^8.0.0-rc.13",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "recharts": "^3.7.0",
+    "temporal-polyfill": "^1.0.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {

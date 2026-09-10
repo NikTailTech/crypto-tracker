@@ -10,19 +10,40 @@ Built for personal portfolio management, tax prep workflows, and strategy compar
 - Get accurate realized and unrealized PnL
 - Compare cost basis methods side by side
 - Export tax data as CSV/JSON
-- Keep everything local in simple JSON files (no database required)
+- Persist everything in PostgreSQL via Prisma 8
 
-## Quick start (launch the app)
+## Quick start
 
 ### Requirements
 
-- Node.js 18+ (recommended 20+)
+- Node.js 22.18+
+- Docker (for local PostgreSQL) or another Postgres 17 instance
 - npm
+
+### Database
+
+```bash
+docker compose up -d
+cp .env.example .env
+```
+
+`.env` must contain `DATABASE_URL`. Then apply the schema (first run):
+
+```bash
+npx prisma db migrate
+```
+
+If the database is empty and you have not applied migrations yet:
+
+```bash
+npx prisma db init
+```
 
 ### Install and run
 
 ```bash
 npm install
+npm run prisma:emit
 npm run dev
 ```
 
@@ -31,29 +52,27 @@ Open [http://localhost:3000](http://localhost:3000) and you will be redirected t
 ### Useful commands
 
 ```bash
-npm run dev     # Start local dev server
-npm run build   # Build for production
-npm run start   # Start production build
-npm run lint    # Lint the project
-npm test        # Run test suite (Vitest)
+npm run dev          # Start local dev server
+npm run build        # Build for production
+npm run start        # Start production build
+npm run lint         # Lint the project
+npm test             # Run test suite (Vitest)
+npm run prisma:emit  # Regenerate contract.json / contract.d.ts
 ```
 
 ## How the application works
 
 ### 1) Data storage
 
-All data is stored locally in `data/`:
+All application data lives in PostgreSQL. Prisma 8 reads `prisma/contract.prisma` and the runtime client in `src/lib/db.ts`. Access from API routes goes through `src/lib/storage.ts`.
 
-- `data/transactions.json` - all transactions
-- `data/settings.json` - app settings (theme, cost basis method, wallets, exchanges, etc.)
-- `data/prices.json` - current prices (supports CHF/USD per symbol)
-- `data/exchange-rates.json` - FX rates used for conversion
+Tables: `transactions`, `settings`, `prices`, `exchange_rates`.
 
-Writes are atomic to reduce data corruption risk.
+JSON backup export/import is only an interchange format (`/api/backup`, `/api/import`), not the source of truth.
 
 ### 2) Processing flow
 
-UI page -> API route -> validation (Zod) -> storage/engine -> response -> UI update
+UI page -> API route -> validation (Zod) -> Prisma/PostgreSQL + engine -> response -> UI update
 
 Key engine responsibilities:
 
@@ -68,14 +87,14 @@ Key engine responsibilities:
 Portfolio valuation price source order:
 
 1. `GET /api/portfolio?prices=BTC:...,ETH:...` query override
-2. Saved prices in `data/prices.json`
+2. Prices stored in PostgreSQL
 3. Last known transaction price per asset
 
 Transactions and prices are normalized via exchange rates for consistent portfolio/tax calculations.
 
 ## Features
 
-- Local JSON storage (no DB setup needed)
+- PostgreSQL persistence (Prisma 8)
 - Decimal-safe financial math (`decimal.js`)
 - Transaction types: buy, sell, swap, transfer, staking reward, airdrop, fee-only
 - Cost basis engine: FIFO, LIFO, Average Cost
@@ -153,18 +172,24 @@ src/
   app/               # Next.js App Router pages + API routes
   components/        # Reusable UI/layout/forms
   lib/
+    db.ts            # Prisma Postgres client
+    storage.ts       # App data access (Prisma)
     engine/          # Cost basis + portfolio computation
-    storage.ts       # JSON read/write
     schemas.ts       # Zod validation
     fx.ts            # Currency conversion helpers
   types/             # Shared TypeScript types
-data/                # Local persisted JSON files
+prisma/
+  contract.prisma    # Prisma 8 data contract
+migrations/          # Planned schema migrations
+docker-compose.yml   # Local PostgreSQL
 ```
 
 ## Tech stack
 
 - Next.js 16 (App Router)
 - React 19 + TypeScript
+- PostgreSQL 17
+- Prisma 8
 - Tailwind CSS 4
 - Zod
 - decimal.js

@@ -1,5 +1,5 @@
 import type { Numeric } from "@prisma/orm-postgres/target/codec-types";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { Temporal } from "@/lib/temporal";
 import type { Settings, Transaction } from "@/types";
 import type { FieldOutputTypes } from "../../prisma/contract.d";
@@ -34,7 +34,7 @@ type TransactionRow = FieldOutputTypes["public"]["Transaction"];
 type SettingsRow = FieldOutputTypes["public"]["Settings"];
 type PriceRow = FieldOutputTypes["public"]["Price"];
 type ExchangeRateRow = FieldOutputTypes["public"]["ExchangeRate"];
-type DataClient = Pick<typeof db, "orm">;
+type DataClient = Pick<ReturnType<typeof getDb>, "orm">;
 
 function decimalString(value: unknown): string {
   if (value == null) return "0";
@@ -126,7 +126,7 @@ function orm(client: DataClient) {
 }
 
 export async function readTransactions(): Promise<Transaction[]> {
-  const rows = await orm(db)
+  const rows = await orm(getDb())
     .Transaction.orderBy((tx) => tx.date.asc())
     .all();
   return rows.map(mapTransaction);
@@ -135,14 +135,14 @@ export async function readTransactions(): Promise<Transaction[]> {
 export async function getTransactionById(
   id: string,
 ): Promise<Transaction | null> {
-  const row = await orm(db).Transaction.where({ id }).first();
+  const row = await orm(getDb()).Transaction.where({ id }).first();
   return row ? mapTransaction(row) : null;
 }
 
 export async function createTransaction(
   transaction: Transaction,
 ): Promise<Transaction> {
-  const row = await orm(db).Transaction.create({
+  const row = await orm(getDb()).Transaction.create({
     id: transaction.id,
     ...transactionWriteFields(transaction),
   });
@@ -152,14 +152,14 @@ export async function createTransaction(
 export async function updateTransaction(
   transaction: Transaction,
 ): Promise<Transaction | null> {
-  const row = await orm(db)
+  const row = await orm(getDb())
     .Transaction.where({ id: transaction.id })
     .update(transactionWriteFields(transaction));
   return row ? mapTransaction(row) : null;
 }
 
 export async function deleteTransaction(id: string): Promise<boolean> {
-  const row = await orm(db).Transaction.where({ id }).delete();
+  const row = await orm(getDb()).Transaction.where({ id }).delete();
   return row != null;
 }
 
@@ -180,7 +180,7 @@ async function upsertTransaction(
 export async function writeTransactions(
   transactions: Transaction[],
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const existing = await orm(tx).Transaction.select("id").all();
     const keep = new Set(transactions.map((item) => item.id));
     const toDelete = existing
@@ -198,9 +198,9 @@ export async function writeTransactions(
 }
 
 export async function readSettings(): Promise<Settings> {
-  const row = await orm(db).Settings.where({ id: 1 }).first();
+  const row = await orm(getDb()).Settings.where({ id: 1 }).first();
   if (row) return mapSettings(row);
-  const created = await orm(db).Settings.create({
+  const created = await orm(getDb()).Settings.create({
     id: 1,
     defaultCurrency:
       DEFAULT_SETTINGS.default_currency === "USD" ? "USD" : "CHF",
@@ -216,7 +216,7 @@ export async function readSettings(): Promise<Settings> {
 export async function writeSettings(settings: Settings): Promise<void> {
   const defaultCurrency =
     settings.default_currency === "USD" ? "USD" : "CHF";
-  await orm(db).Settings.upsert({
+  await orm(getDb()).Settings.upsert({
     create: {
       id: 1,
       defaultCurrency,
@@ -248,7 +248,7 @@ export async function readPrices(): Promise<PricesMap> {
 }
 
 export async function readPricesWithCurrency(): Promise<PricesWithCurrencyMap> {
-  const rows: PriceRow[] = await orm(db).Price.all();
+  const rows: PriceRow[] = await orm(getDb()).Price.all();
   const out: PricesWithCurrencyMap = {};
   for (const row of rows) {
     out[row.asset] = {
@@ -271,7 +271,7 @@ export async function writePricesWithCurrency(
   prices: PricesWithCurrencyMap,
 ): Promise<void> {
   const now = Temporal.Now.instant();
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const existing: PriceRow[] = await orm(tx).Price.all();
     const keep = new Set(
       Object.entries(prices).map(
@@ -310,7 +310,7 @@ export async function writePricesWithCurrency(
 }
 
 export async function readExchangeRates(): Promise<ExchangeRatesMap> {
-  const rows: ExchangeRateRow[] = await orm(db).ExchangeRate.all();
+  const rows: ExchangeRateRow[] = await orm(getDb()).ExchangeRate.all();
   const byPair = Object.fromEntries(rows.map((row) => [row.pair, row]));
   const chfUsd = byPair["CHF/USD"];
   const usdChf = byPair["USD/CHF"];
@@ -328,7 +328,7 @@ export async function writeExchangeRates(
   rates: ExchangeRatesMap,
 ): Promise<void> {
   const now = Temporal.Now.instant();
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     for (const [pair, rate] of Object.entries(rates) as [
       keyof ExchangeRatesMap,
       string,

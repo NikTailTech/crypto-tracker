@@ -20,6 +20,14 @@ function isDisposal(type: Transaction["type"]): boolean {
   return (DISPOSAL_TYPES as readonly string[]).includes(type);
 }
 
+/** Synthetic USD/EUR sell for Kraken quote legs — inventory only, not a real liquidation. */
+export function isQuoteDisposal(tx: Transaction): boolean {
+  return (
+    tx.type === "sell" &&
+    (tx.id.endsWith("-quote") || tx.notes.startsWith("Quote disposal"))
+  );
+}
+
 interface InternalLot {
   id: string;
   asset: string;
@@ -293,6 +301,12 @@ export function runCostBasis(
         (s, sl) => s.plus(sl.cost_basis_used),
         d(0)
       );
+
+      // Bridge fiat (e.g. USD spent on ADA): reduce inventory without realizing P&L.
+      if (isQuoteDisposal(tx)) {
+        continue;
+      }
+
       const grossProceeds = soldLots.reduce((s, sl) => s.plus(sl.proceeds), d(0));
       const disposalFee = feeValueInReportingCurrency(tx);
       const netProceeds = grossProceeds.minus(disposalFee);

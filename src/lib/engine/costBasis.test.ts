@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runCostBasis } from "./costBasis";
+import { computeChfCashInvested, computePortfolioSummary } from "./portfolio";
 import type { Transaction } from "../../types";
 
 function tx(partial: Partial<Transaction>): Transaction {
@@ -16,7 +17,7 @@ function tx(partial: Partial<Transaction>): Transaction {
     wallet: partial.wallet ?? "",
     exchange: partial.exchange ?? "",
     notes: partial.notes ?? "",
-    currency: "CHF",
+    currency: partial.currency ?? "CHF",
   };
 }
 
@@ -46,5 +47,95 @@ describe("runCostBasis", () => {
     expect(event.sold_lots[1].date_acquired).toBe("2024-01-01T00:00:00.000Z");
     expect(event.sold_lots[0].source_transaction_id).toBe("buy-1");
     expect(event.sold_lots[1].source_transaction_id).toBe("buy-2");
+  });
+
+  it("does not realize P&L on USD quote-disposal bridge sells", () => {
+    const transactions: Transaction[] = [
+      tx({
+        id: "usd-buy",
+        asset: "USD",
+        amount: "100",
+        total_value: "80",
+        price_per_unit: "0.8",
+        currency: "CHF",
+      }),
+      tx({
+        id: "ada-buy",
+        asset: "ADA",
+        amount: "400",
+        total_value: "80",
+        price_per_unit: "0.2",
+        fee: "1",
+        currency: "CHF",
+      }),
+      tx({
+        id: "ada-buy-quote",
+        type: "sell",
+        asset: "USD",
+        amount: "101",
+        price_per_unit: "0.9",
+        total_value: "90.9",
+        notes: "Quote disposal for ada-buy (ADA/USD)",
+      }),
+    ];
+
+    const result = runCostBasis(transactions, "fifo", {
+      ADA: "0.25",
+      USD: "0.85",
+    });
+    expect(result.realized_events).toHaveLength(0);
+    expect(result.total_realized_gain_loss).toBe("0");
+    expect(result.unrealized_holdings.map((h) => h.asset).sort()).toEqual([
+      "ADA",
+    ]);
+  });
+});
+
+describe("CHF cash invested", () => {
+  it("counts only CHF-paid buys", () => {
+    const transactions: Transaction[] = [
+      tx({
+        id: "1",
+        asset: "BTC",
+        total_value: "200",
+        fee: "0.5",
+        currency: "CHF",
+      }),
+      tx({
+        id: "2",
+        asset: "USD",
+        total_value: "100",
+        fee: "0.2",
+        currency: "CHF",
+      }),
+      tx({
+        id: "3",
+        asset: "ADA",
+        total_value: "100",
+        fee: "1",
+        currency: "USD",
+      }),
+    ];
+    expect(computeChfCashInvested(transactions)).toBe("300.7");
+  });
+
+  it("uses cash-in override for invested metrics", () => {
+    const transactions: Transaction[] = [
+      tx({
+        id: "btc",
+        asset: "BTC",
+        amount: "0.01",
+        total_value: "500",
+        currency: "CHF",
+      }),
+    ];
+    const summary = computePortfolioSummary(
+      transactions,
+      { BTC: "60000" },
+      { cashInvestedChf: "500" },
+    );
+    expect(summary.total_invested).toBe("500");
+    expect(summary.net_total_invested).toBe("500");
+    expect(summary.realized_profit).toBe("0");
   });
 });

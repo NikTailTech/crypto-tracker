@@ -1,20 +1,31 @@
 import type { Numeric } from "@prisma/orm-postgres/target/codec-types";
 import { getDb } from "@/lib/db";
+import { roundDecimalPlaces } from "@/lib/decimal";
 import { Temporal } from "@/lib/temporal";
 import type { Settings, Transaction } from "@/types";
 import type { FieldOutputTypes } from "../../prisma/contract.d";
+import {
+  PRICE_CURRENCIES,
+  isPriceCurrency,
+  pickPreferredPriceEntry,
+  type PriceCurrency,
+  type PriceEntry,
+  type PricesMultiMap,
+  type PricesWithCurrencyMap,
+} from "@/lib/priceTypes";
+
+export type { PriceCurrency, PriceEntry, PricesMultiMap, PricesWithCurrencyMap };
+export {
+  PRICE_CURRENCIES,
+  isPriceCurrency,
+  pickPreferredPriceEntry,
+};
 
 export type PricesMap = Record<string, string>;
-export type PriceCurrency = "CHF" | "USD";
 export interface ExchangeRatesMap {
   "CHF/USD": string;
   "USD/CHF": string;
 }
-export interface PriceEntry {
-  value: string;
-  currency: PriceCurrency;
-}
-export type PricesWithCurrencyMap = Record<string, PriceEntry>;
 
 const DEFAULT_SETTINGS: Settings = {
   default_currency: "CHF",
@@ -41,6 +52,12 @@ function decimalString(value: unknown): string {
   const text = String(value);
   if (!text.includes(".")) return text;
   return text.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
+
+/** Market quotes / FX shown in forms: capped at 6 decimals. */
+function priceDecimalString(value: unknown): string {
+  if (value == null) return "0";
+  return roundDecimalPlaces(String(value));
 }
 
 function numericAmount(value: string): Numeric<30, 18> {
@@ -247,37 +264,59 @@ export async function readPrices(): Promise<PricesMap> {
   return out;
 }
 
-export async function readPricesWithCurrency(): Promise<PricesWithCurrencyMap> {
+export async function readPricesMulti(): Promise<PricesMultiMap> {
   const rows: PriceRow[] = await orm(getDb()).Price.all();
-  const out: PricesWithCurrencyMap = {};
+  const out: PricesMultiMap = {};
   for (const row of rows) {
-    out[row.asset] = {
-      value: decimalString(row.value),
-      currency: row.currency,
-    };
+    if (!isPriceCurrency(row.currency)) continue;
+    const asset = out[row.asset] ?? {};
+    asset[row.currency] = priceDecimalString(row.value);
+    out[row.asset] = asset;
+  }
+  return out;
+}
+
+export async function readPricesWithCurrency(): Promise<PricesWithCurrencyMap> {
+  const multi = await readPricesMulti();
+  const out: PricesWithCurrencyMap = {};
+  for (const [asset, byCurrency] of Object.entries(multi)) {
+    const preferred = pickPreferredPriceEntry(byCurrency);
+    if (preferred) out[asset] = preferred;
   }
   return out;
 }
 
 export async function writePrices(prices: PricesMap): Promise<void> {
-  const normalized: PricesWithCurrencyMap = {};
+  const normalized: PricesMultiMap = {};
   for (const [symbol, value] of Object.entries(prices)) {
-    normalized[symbol] = { value, currency: "CHF" };
+    normalized[symbol] = { CHF: value };
   }
-  await writePricesWithCurrency(normalized);
+  await writePricesMulti(normalized);
 }
 
 export async function writePricesWithCurrency(
   prices: PricesWithCurrencyMap,
 ): Promise<void> {
+  const multi: PricesMultiMap = {};
+  for (const [asset, entry] of Object.entries(prices)) {
+    multi[asset] = { [entry.currency]: entry.value };
+  }
+  await writePricesMulti(multi);
+}
+
+export async function writePricesMulti(prices: PricesMultiMap): Promise<void> {
   const now = Temporal.Now.instant();
   await getDb().transaction(async (tx) => {
     const existing: PriceRow[] = await orm(tx).Price.all();
-    const keep = new Set(
-      Object.entries(prices).map(
-        ([asset, entry]) => `${asset}:${entry.currency}`,
-      ),
-    );
+    const keep = new Set<string>();
+    for (const [asset, byCurrency] of Object.entries(prices)) {
+      for (const currency of PRICE_CURRENCIES) {
+        const value = byCurrency[currency];
+        if (value != null && value !== "") {
+          keep.add(`${asset}:${currency}`);
+        }
+      }
+    }
     const toDelete = existing.filter(
       (row) => !keep.has(`${row.asset}:${row.currency}`),
     );
@@ -288,23 +327,58 @@ export async function writePricesWithCurrency(
         )
         .delete();
     }
-    for (const [asset, entry] of Object.entries(prices)) {
-      await orm(tx).Price.upsert({
-        create: {
-          asset,
-          value: numericAmount(entry.value),
-          currency: entry.currency,
-          updatedAt: now,
-        },
-        update: {
-          value: numericAmount(entry.value),
-          updatedAt: now,
-        },
-        conflictOn: {
-          asset,
-          currency: entry.currency,
-        },
-      });
+    for (const [asset, byCurrency] of Object.entries(prices)) {
+      for (const currency of PRICE_CURRENCIES) {
+        const value = byCurrency[currency];
+        if (value == null || value === "") continue;
+        const rounded = roundDecimalPlaces(value);
+        await orm(tx).Price.upsert({
+          create: {
+            asset,
+            value: numericAmount(rounded),
+            currency,
+            updatedAt: now,
+          },
+          update: {
+            value: numericAmount(rounded),
+            updatedAt: now,
+          },
+          conflictOn: {
+            asset,
+            currency,
+          },
+        });
+      }
+    }
+  });
+}
+
+/** Upsert prices without deleting unrelated assets/currencies. */
+export async function upsertPricesMulti(prices: PricesMultiMap): Promise<void> {
+  const now = Temporal.Now.instant();
+  await getDb().transaction(async (tx) => {
+    for (const [asset, byCurrency] of Object.entries(prices)) {
+      for (const currency of PRICE_CURRENCIES) {
+        const value = byCurrency[currency];
+        if (value == null || value === "") continue;
+        const rounded = roundDecimalPlaces(value);
+        await orm(tx).Price.upsert({
+          create: {
+            asset,
+            value: numericAmount(rounded),
+            currency,
+            updatedAt: now,
+          },
+          update: {
+            value: numericAmount(rounded),
+            updatedAt: now,
+          },
+          conflictOn: {
+            asset,
+            currency,
+          },
+        });
+      }
     }
   });
 }
@@ -316,10 +390,10 @@ export async function readExchangeRates(): Promise<ExchangeRatesMap> {
   const usdChf = byPair["USD/CHF"];
   return {
     "CHF/USD": chfUsd
-      ? decimalString(chfUsd.rate)
+      ? priceDecimalString(chfUsd.rate)
       : DEFAULT_EXCHANGE_RATES["CHF/USD"],
     "USD/CHF": usdChf
-      ? decimalString(usdChf.rate)
+      ? priceDecimalString(usdChf.rate)
       : DEFAULT_EXCHANGE_RATES["USD/CHF"],
   };
 }
@@ -336,12 +410,12 @@ export async function writeExchangeRates(
       await orm(tx).ExchangeRate.upsert({
         create: {
           pair,
-          rate: numericAmount(rate),
+          rate: numericAmount(roundDecimalPlaces(rate)),
           updatedAt: now,
           source: "manual",
         },
         update: {
-          rate: numericAmount(rate),
+          rate: numericAmount(roundDecimalPlaces(rate)),
           updatedAt: now,
           source: "manual",
         },

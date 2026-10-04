@@ -8,6 +8,7 @@ import {
   computePortfolioSummary,
   computeAssetAllocation,
   computePerformanceOverTime,
+  computeChfCashInvested,
 } from "@/lib/engine/portfolio";
 import { convertPriceEntryToCurrency, convertTransactionToCurrency } from "@/lib/fx";
 
@@ -23,6 +24,9 @@ export async function GET(request: Request) {
       readPricesWithCurrency(),
       readExchangeRates(),
     ]);
+
+    // Cash-in must use original currencies (CHF buys only), before FX normalization.
+    const cashInvestedChf = computeChfCashInvested(transactions);
 
     const normalizedTransactions = transactions.map((tx) =>
       convertTransactionToCurrency(tx, "CHF", exchangeRates)
@@ -68,7 +72,11 @@ export async function GET(request: Request) {
       }
     }
 
-    const summary = computePortfolioSummary(normalizedTransactions, currentPrices);
+    const summary = computePortfolioSummary(
+      normalizedTransactions,
+      currentPrices,
+      { cashInvestedChf },
+    );
     const allocation = computeAssetAllocation(normalizedTransactions, currentPrices);
     const performance = computePerformanceOverTime(normalizedTransactions, currentPrices);
 

@@ -2,6 +2,9 @@ import Decimal from "decimal.js";
 
 Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP });
 
+/** Max fraction digits for UI fields and stored market quotes. */
+export const MAX_DECIMALS = 6;
+
 export type D = Decimal;
 
 export function d(value: string | number | Decimal): Decimal {
@@ -9,7 +12,26 @@ export function d(value: string | number | Decimal): Decimal {
 }
 
 export function toDecimalString(value: Decimal): string {
-  return value.toFixed();
+  return trimTrailingZeros(value.toFixed());
+}
+
+/** Round a decimal string to at most `maxDecimals` places (default 6). */
+export function roundDecimalPlaces(
+  value: string | number,
+  maxDecimals: number = MAX_DECIMALS,
+): string {
+  const text = String(value).trim();
+  if (!text || text === "-") return "";
+  try {
+    return trimTrailingZeros(d(text).toDecimalPlaces(maxDecimals).toFixed());
+  } catch {
+    return "";
+  }
+}
+
+function trimTrailingZeros(text: string): string {
+  if (!text.includes(".")) return text;
+  return text.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
 export function sumDecimalStrings(...values: string[]): string {

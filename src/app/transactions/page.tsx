@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -29,6 +29,9 @@ export default function TransactionsPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchTx = () => {
     fetch("/api/transactions")
@@ -40,6 +43,42 @@ export default function TransactionsPage() {
   useEffect(() => {
     fetchTx();
   }, []);
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    setImportMessage(null);
+    const fd = new FormData();
+    fd.set("file", file);
+    try {
+      const res = await fetch("/api/import/csv", { method: "POST", body: fd });
+      const data = (await res.json()) as {
+        error?: string;
+        imported?: number;
+        errors?: string[];
+        format?: string;
+      };
+      if (!res.ok) {
+        setImportMessage(data.error ?? "Import failed");
+        return;
+      }
+      const skipped = data.errors?.length ?? 0;
+      const formatLabel =
+        data.format === "kraken" ? "Kraken" : "generic CSV";
+      setImportMessage(
+        `Imported ${data.imported ?? 0} ${formatLabel} trade(s)${
+          skipped > 0 ? ` · ${skipped} skipped/warning(s)` : ""
+        }`,
+      );
+      fetchTx();
+    } catch {
+      setImportMessage("Import failed");
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  };
 
   const filtered = useMemo(() => {
     let list = [...transactions];
@@ -89,12 +128,20 @@ export default function TransactionsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-zinc-100">Transactions</h1>
         <div className="flex gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={handleImportFile}
+          />
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setShowForm(true)}
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
           >
-            Import CSV
+            {importing ? "Importing…" : "Import CSV"}
           </Button>
           <Button
             size="sm"
@@ -107,6 +154,10 @@ export default function TransactionsPage() {
           </Button>
         </div>
       </div>
+
+      {importMessage && (
+        <p className="text-sm text-zinc-400">{importMessage}</p>
+      )}
 
       <Card>
         <div className="mb-4 flex flex-wrap gap-4">
@@ -194,13 +245,13 @@ export default function TransactionsPage() {
                     {formatNumber(tx.amount)}
                   </td>
                   <td className="py-3 pr-4 text-zinc-300">
-                    {formatCurrency(tx.price_per_unit)}
+                    {formatNumber(tx.price_per_unit)}
                   </td>
                   <td className="py-3 pr-4 text-zinc-300">
                     {formatCurrency(tx.total_value)}
                   </td>
                   <td className="py-3 pr-4 text-zinc-500">
-                    {formatCurrency(tx.fee)}
+                    {formatNumber(tx.fee)}
                   </td>
                   <td className="py-3 flex gap-2">
                     <Button

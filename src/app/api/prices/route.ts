@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
 import {
-  readPricesWithCurrency,
-  writePricesWithCurrency,
+  readPricesMulti,
+  writePricesMulti,
+  isPriceCurrency,
+  PRICE_CURRENCIES,
   type PriceCurrency,
-  type PriceEntry,
-  type PricesWithCurrencyMap,
+  type PricesMultiMap,
 } from "@/lib/storage";
 
 export async function GET() {
   try {
-    const prices = await readPricesWithCurrency();
+    const prices = await readPricesMulti();
     return NextResponse.json(prices);
   } catch (e) {
     console.error(e);
     return NextResponse.json(
       { error: "Failed to read prices" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -25,19 +26,31 @@ export async function PUT(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     if (!body || typeof body !== "object") {
       return NextResponse.json(
-        { error: "Body must be an object of symbol -> { value, currency }" },
-        { status: 400 }
+        { error: "Body must be an object of symbol -> { CHF?, USD?, EUR? }" },
+        { status: 400 },
       );
     }
-    const prices: PricesWithCurrencyMap = {};
+
+    const prices: PricesMultiMap = {};
     for (const [symbol, value] of Object.entries(body)) {
       if (symbol === "updated_at") continue;
+      const asset = symbol.trim().toUpperCase();
+      if (!asset) continue;
+
+      // Legacy: string / number -> CHF
       if (typeof value === "string" && value.trim() !== "") {
-        prices[symbol] = { value: value.trim(), currency: "CHF" };
-      } else if (typeof value === "number" && !Number.isNaN(value)) {
-        prices[symbol] = { value: String(value), currency: "CHF" };
-      } else if (value && typeof value === "object") {
-        const entry = value as { value?: unknown; currency?: unknown };
+        prices[asset] = { CHF: value.trim() };
+        continue;
+      }
+      if (typeof value === "number" && !Number.isNaN(value)) {
+        prices[asset] = { CHF: String(value) };
+        continue;
+      }
+      if (!value || typeof value !== "object") continue;
+
+      const entry = value as Record<string, unknown>;
+      // Legacy single entry: { value, currency }
+      if ("value" in entry) {
         const priceValue =
           typeof entry.value === "number"
             ? String(entry.value)
@@ -45,17 +58,34 @@ export async function PUT(request: Request) {
               ? entry.value.trim()
               : "";
         if (!priceValue) continue;
-        const currency: PriceCurrency = entry.currency === "USD" ? "USD" : "CHF";
-        prices[symbol] = { value: priceValue, currency } satisfies PriceEntry;
+        const currency: PriceCurrency = isPriceCurrency(entry.currency)
+          ? entry.currency
+          : "CHF";
+        prices[asset] = { ...(prices[asset] ?? {}), [currency]: priceValue };
+        continue;
+      }
+
+      const byCurrency: Partial<Record<PriceCurrency, string>> = {};
+      for (const currency of PRICE_CURRENCIES) {
+        const raw = entry[currency];
+        if (typeof raw === "number" && !Number.isNaN(raw)) {
+          byCurrency[currency] = String(raw);
+        } else if (typeof raw === "string" && raw.trim() !== "") {
+          byCurrency[currency] = raw.trim();
+        }
+      }
+      if (Object.keys(byCurrency).length > 0) {
+        prices[asset] = byCurrency;
       }
     }
-    await writePricesWithCurrency(prices);
+
+    await writePricesMulti(prices);
     return NextResponse.json(prices);
   } catch (e) {
     console.error(e);
     return NextResponse.json(
       { error: "Failed to save prices" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -52,6 +52,10 @@
               {
                 "name": "USD",
                 "value": "USD"
+              },
+              {
+                "name": "EUR",
+                "value": "EUR"
               }
             ]
           },
@@ -668,8 +672,8 @@
             "prices": {
               "checks": [
                 {
-                  "expression": "\"currency\" IN ('CHF', 'USD')",
-                  "name": "prices_currency_check_339fc23a",
+                  "expression": "\"currency\" IN ('CHF', 'USD', 'EUR')",
+                  "name": "prices_currency_check_95cc498c",
                   "prefix": "prices_currency_check"
                 }
               ],
@@ -744,8 +748,8 @@
                   "prefix": "settings_costBasisMethod_check"
                 },
                 {
-                  "expression": "\"defaultCurrency\" IN ('CHF', 'USD')",
-                  "name": "settings_defaultCurrency_check_3bec0c7b",
+                  "expression": "\"defaultCurrency\" IN ('CHF', 'USD', 'EUR')",
+                  "name": "settings_defaultCurrency_check_80578041",
                   "prefix": "settings_defaultCurrency_check"
                 },
                 {
@@ -869,8 +873,8 @@
             "transactions": {
               "checks": [
                 {
-                  "expression": "\"currency\" IN ('CHF', 'USD')",
-                  "name": "transactions_currency_check_339fc23a",
+                  "expression": "\"currency\" IN ('CHF', 'USD', 'EUR')",
+                  "name": "transactions_currency_check_95cc498c",
                   "prefix": "transactions_currency_check"
                 },
                 {
@@ -1049,7 +1053,8 @@
               "kind": "valueSet",
               "values": [
                 "CHF",
-                "USD"
+                "USD",
+                "EUR"
               ]
             },
             "PlatformColor": {
@@ -1095,7 +1100,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c7d1a0a8ade00fa36912ae8c792c6519cadfc4c76709e5a634e068458d0b6a37",
+    "storageHash": "693b2e08869d6c957424112bb48ba319af748fc3a4485934339ae70a5267b0a6",
     "types": {
       "CryptoAmount": {
         "codecId": "pg/numeric@1",

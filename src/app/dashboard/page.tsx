@@ -137,7 +137,7 @@ export default function DashboardPage() {
             <p className="mt-1.5 text-xl font-semibold text-zinc-100">
               {formatCurrency(summary.total_invested, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">Cost basis of current positions</p>
+            <p className="mt-0.5 text-xs text-zinc-500">CHF cash-in (buys paid in CHF)</p>
           </Card>
           <Card className="transition hover:border-zinc-700">
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
@@ -146,7 +146,7 @@ export default function DashboardPage() {
             <p className="mt-1.5 text-xl font-semibold text-zinc-100">
               {formatCurrency(summary.net_total_invested, currency)}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">Cash in minus cash out</p>
+            <p className="mt-0.5 text-xs text-zinc-500">Same as CHF cash-in while no cash-out sells</p>
           </Card>
         </div>
       </section>

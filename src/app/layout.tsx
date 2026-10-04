@@ -16,6 +16,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Crypto Tracker | Cost Basis & Portfolio",
   description: "Track cryptocurrency transactions and simulate cost basis strategies",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({

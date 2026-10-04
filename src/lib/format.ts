@@ -1,5 +1,9 @@
+import { MAX_DECIMALS, roundDecimalPlaces } from "@/lib/decimal";
+
 /** Locale: comma as decimal separator, dot as thousands separator (e.g. 1.234,56). */
 const NUMBER_LOCALE = "de-DE";
+
+export { MAX_DECIMALS };
 
 /**
  * Format numbers for display. Inputs are decimal strings.
@@ -26,7 +30,10 @@ export function formatPercent(value: string, decimals: number = 2): string {
   return `${num >= 0 ? "+" : ""}${formatted}%`;
 }
 
-export function formatNumber(value: string, decimals: number = 4): string {
+export function formatNumber(
+  value: string,
+  decimals: number = MAX_DECIMALS,
+): string {
   const num = parseFloat(value);
   if (Number.isNaN(num)) return "—";
   return new Intl.NumberFormat(NUMBER_LOCALE, {
@@ -45,9 +52,10 @@ export function parseEuropeanNumber(str: string): number {
 /** Format a dot-decimal string for display in inputs (comma decimal, dot thousands). */
 export function formatNumberForInput(
   value: string,
-  maxDecimals: number = 8,
+  maxDecimals: number = MAX_DECIMALS,
 ): string {
-  const num = parseFloat(value);
+  const rounded = roundDecimalPlaces(value, maxDecimals);
+  const num = parseFloat(rounded);
   if (Number.isNaN(num)) return "";
   return new Intl.NumberFormat(NUMBER_LOCALE, {
     minimumFractionDigits: 0,
@@ -55,11 +63,11 @@ export function formatNumberForInput(
   }).format(num);
 }
 
-/** Convert European input string to dot-decimal string for storage. */
+/** Convert European input string to dot-decimal string for storage (max 6 decimals). */
 export function europeanToDecimalString(str: string): string {
   const num = parseEuropeanNumber(str);
   if (Number.isNaN(num)) return "";
-  return String(num);
+  return roundDecimalPlaces(String(num));
 }
 
 export function formatDate(iso: string): string {

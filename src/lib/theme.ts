@@ -1,3 +1,5 @@
+import { applyFavicon } from "@/lib/favicon";
+
 export const PLATFORM_COLORS = [
   "gray",
   "yellow",
@@ -114,6 +116,7 @@ export function applyPlatformColor(color: PlatformColor): void {
   root.style.setProperty("--accent-hover", palette.accentHover);
   root.style.setProperty("--accent-soft", palette.accentSoft);
   root.style.setProperty("--accent-ring", palette.accentRing);
+  applyFavicon(palette.accent);
 }
 
 export type AppTheme = "light" | "dark" | "system";

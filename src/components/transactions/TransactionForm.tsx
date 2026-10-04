@@ -407,7 +407,7 @@ export function TransactionForm({
                   type="text"
                   value={
                     rawFxRate ??
-                    (form.fx_rate ? formatNumberForInput(form.fx_rate, 8) : "")
+                    (form.fx_rate ? formatNumberForInput(form.fx_rate) : "")
                   }
                   onChange={(e) =>
                     {
@@ -431,7 +431,7 @@ export function TransactionForm({
 
           {convertedTotalChf !== null && (
             <p className="text-xs text-zinc-500">
-              Converted total (CHF): {formatNumberForInput(String(convertedTotalChf), 8)}
+              Converted total (CHF): {formatNumberForInput(String(convertedTotalChf))}
             </p>
           )}
 

@@ -3,36 +3,39 @@
 import { useEffect, useState, useRef } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import type { PricesWithCurrencyMap } from "@/lib/storage";
+import {
+  PRICE_CURRENCIES,
+  type PriceCurrency,
+  type PricesMultiMap,
+} from "@/lib/priceTypes";
 
 export default function PricesPage() {
-  const [prices, setPrices] = useState<PricesWithCurrencyMap>({});
+  const [prices, setPrices] = useState<PricesMultiMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const newSymbolRef = useRef<HTMLInputElement>(null);
-  const newPriceRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const loadPrices = () =>
     fetch("/api/prices")
       .then((r) => r.json())
-      .then((data: PricesWithCurrencyMap) => {
+      .then((data: PricesMultiMap) => {
         setPrices(typeof data === "object" && data !== null ? data : {});
-      })
-      .finally(() => setLoading(false));
+      });
+
+  useEffect(() => {
+    loadPrices().finally(() => setLoading(false));
   }, []);
 
-  const updatePrice = (symbol: string, value: string) => {
+  const updatePrice = (
+    symbol: string,
+    currency: PriceCurrency,
+    value: string,
+  ) => {
     setPrices((prev) => ({
       ...prev,
-      [symbol]: { ...(prev[symbol] ?? { currency: "CHF" as const }), value },
-    }));
-  };
-
-  const updateCurrency = (symbol: string, currency: "CHF" | "USD") => {
-    setPrices((prev) => ({
-      ...prev,
-      [symbol]: { ...(prev[symbol] ?? { value: "" }), currency },
+      [symbol]: { ...(prev[symbol] ?? {}), [currency]: value },
     }));
   };
 
@@ -46,14 +49,12 @@ export default function PricesPage() {
 
   const addPrice = () => {
     const symbol = newSymbolRef.current?.value?.trim().toUpperCase();
-    const price = newPriceRef.current?.value?.trim();
     if (!symbol) return;
     setPrices((prev) => ({
       ...prev,
-      [symbol]: { value: price ?? "", currency: "CHF" },
+      [symbol]: prev[symbol] ?? { CHF: "", EUR: "", USD: "" },
     }));
     if (newSymbolRef.current) newSymbolRef.current.value = "";
-    if (newPriceRef.current) newPriceRef.current.value = "";
   };
 
   const handleSave = async () => {
@@ -67,12 +68,40 @@ export default function PricesPage() {
       });
       const data = await res.json();
       if (res.ok) {
+        setPrices(data as PricesMultiMap);
         setMessage("Prices saved.");
       } else {
         setMessage((data as { error?: string }).error ?? "Failed to save");
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRefreshKraken = async () => {
+    setRefreshing(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/prices/refresh", { method: "POST" });
+      const data = (await res.json()) as {
+        error?: string;
+        prices?: PricesMultiMap;
+        updatedAt?: string;
+      };
+      if (!res.ok) {
+        setMessage(data.error ?? "Failed to refresh from Kraken");
+        return;
+      }
+      await loadPrices();
+      setMessage(
+        `Updated BTC, ETH, ADA, USD from Kraken${
+          data.updatedAt ? ` · ${new Date(data.updatedAt).toLocaleString()}` : ""
+        }.`,
+      );
+    } catch {
+      setMessage("Failed to refresh from Kraken");
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -85,21 +114,31 @@ export default function PricesPage() {
   }
 
   const entries = Object.entries(prices).sort(([a], [b]) =>
-    a.localeCompare(b)
+    a.localeCompare(b),
   );
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-zinc-100">Prices</h1>
-        <Button onClick={handleSave} disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={handleRefreshKraken}
+            disabled={refreshing || saving}
+          >
+            {refreshing ? "Refreshing…" : "Refresh from Kraken"}
+          </Button>
+          <Button onClick={handleSave} disabled={saving || refreshing}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
       </div>
       {message && (
         <p
           className={
-            message.startsWith("Prices saved")
+            message.startsWith("Prices saved") ||
+            message.startsWith("Updated")
               ? "text-green-400"
               : "text-red-400"
           }
@@ -110,50 +149,63 @@ export default function PricesPage() {
 
       <Card title="Current prices">
         <p className="text-sm text-zinc-500 mb-4">
-          Edit prices per coin and set whether each quote is in CHF or USD.
-          Used for portfolio valuation.
+          Store CHF, EUR, and USD quotes per asset. Portfolio valuation prefers
+          CHF. Use Refresh from Kraken for BTC, ETH, ADA, and USD.
         </p>
         {entries.length === 0 ? (
-          <p className="text-zinc-500">No prices yet. Add one below.</p>
+          <p className="text-zinc-500">No prices yet. Refresh or add one below.</p>
         ) : (
-          <ul className="space-y-3">
-            {entries.map(([symbol, entry]) => (
-              <li
-                key={symbol}
-                className="flex flex-wrap items-center gap-2 sm:gap-4"
-              >
-                <span className="font-mono font-medium text-zinc-200 w-16 sm:w-20">
-                  {symbol}
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={entry.value}
-                  onChange={(e) => updatePrice(symbol, e.target.value)}
-                  placeholder="0"
-                  className="flex-1 min-w-[100px] max-w-[200px] rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-zinc-100 placeholder:text-zinc-500"
-                />
-                <select
-                  value={entry.currency}
-                  onChange={(e) =>
-                    updateCurrency(symbol, e.target.value === "USD" ? "USD" : "CHF")
-                  }
-                  className="rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-sm text-zinc-100"
-                >
-                  <option value="CHF">CHF</option>
-                  <option value="USD">USD</option>
-                </select>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-red-400 hover:text-red-300"
-                  onClick={() => removePrice(symbol)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-700 text-zinc-400">
+                  <th className="pb-2 pr-4 font-medium">Asset</th>
+                  {PRICE_CURRENCIES.map((c) => (
+                    <th key={c} className="pb-2 pr-4 font-medium">
+                      {c}
+                    </th>
+                  ))}
+                  <th className="pb-2 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map(([symbol, byCurrency]) => (
+                  <tr
+                    key={symbol}
+                    className="border-b border-zinc-800/80 align-middle"
+                  >
+                    <td className="py-3 pr-4 font-mono font-medium text-zinc-200">
+                      {symbol}
+                    </td>
+                    {PRICE_CURRENCIES.map((currency) => (
+                      <td key={currency} className="py-3 pr-4">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={byCurrency[currency] ?? ""}
+                          onChange={(e) =>
+                            updatePrice(symbol, currency, e.target.value)
+                          }
+                          placeholder="—"
+                          className="w-full min-w-[110px] rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-zinc-100 placeholder:text-zinc-500"
+                        />
+                      </td>
+                    ))}
+                    <td className="py-3">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-400 hover:text-red-300"
+                        onClick={() => removePrice(symbol)}
+                      >
+                        Remove
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         <div className="mt-6 pt-4 border-t border-zinc-800">
@@ -163,19 +215,6 @@ export default function PricesPage() {
               ref={newSymbolRef}
               type="text"
               placeholder="Symbol (e.g. SOL)"
-              className="w-24 rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-sm placeholder:text-zinc-500"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addPrice();
-                }
-              }}
-            />
-            <input
-              ref={newPriceRef}
-              type="text"
-              inputMode="decimal"
-              placeholder="Price"
               className="w-28 rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 py-2 text-sm placeholder:text-zinc-500"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {

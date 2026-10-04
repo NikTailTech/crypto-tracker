@@ -20,11 +20,37 @@ function feeValueInReportingCurrency(tx: Transaction) {
 }
 
 /**
+ * CHF cash deployed: buys paid in CHF (BTC/ETH/USD bridge), including fees.
+ * Excludes crypto buys paid in USD/EUR (those recycle already-counted CHF).
+ */
+export function computeChfCashInvested(transactions: Transaction[]): string {
+  return toDecimalString(
+    transactions
+      .filter(
+        (tx) =>
+          (ACQUISITION_TYPES as readonly string[]).includes(tx.type) &&
+          (tx.currency ?? "CHF") === "CHF",
+      )
+      .reduce(
+        (sum, tx) =>
+          sum.plus(d(tx.total_value)).plus(feeValueInReportingCurrency(tx)),
+        d(0),
+      ),
+  );
+}
+
+export interface PortfolioSummaryOptions {
+  /** Override invested metrics with CHF cash-in (from original, pre-FX txs). */
+  cashInvestedChf?: string;
+}
+
+/**
  * Compute portfolio summary with all three cost basis strategies for comparison.
  */
 export function computePortfolioSummary(
   transactions: Transaction[],
-  currentPrices: Record<string, string>
+  currentPrices: Record<string, string>,
+  options?: PortfolioSummaryOptions,
 ): PortfolioSummary {
   const byStrategy: Record<CostBasisMethod, CostBasisResult> = {
     fifo: runCostBasis(transactions, "fifo", currentPrices),
@@ -35,33 +61,28 @@ export function computePortfolioSummary(
   const primary = byStrategy.fifo;
   const totalValue = primary.unrealized_holdings.reduce(
     (s, h) => s.plus(h.current_value),
-    d(0)
+    d(0),
   );
-  const totalInvested = primary.unrealized_holdings.reduce(
+  const positionsCostBasis = primary.unrealized_holdings.reduce(
     (s, h) => s.plus(h.cost_basis),
-    d(0)
+    d(0),
   );
   const realizedProfit = d(primary.total_realized_gain_loss);
   const unrealizedProfit = d(primary.total_unrealized_gain_loss);
   const totalEquity = totalValue.plus(realizedProfit);
-  const totalProfit = totalEquity.minus(totalInvested);
   const feesPaid = d(primary.total_fees_paid);
 
-  const totalSpent = transactions
-    .filter((tx) => (ACQUISITION_TYPES as readonly string[]).includes(tx.type))
-    .reduce(
-      (sum, tx) => sum.plus(d(tx.total_value)).plus(feeValueInReportingCurrency(tx)),
-      d(0)
-    );
-  const totalReceived = primary.realized_events.reduce(
-    (sum, e) => sum.plus(e.proceeds),
-    d(0)
-  );
-  const netTotalInvested = totalSpent.minus(totalReceived);
-  const roi =
-    netTotalInvested.gt(0)
-      ? totalProfit.div(netTotalInvested).times(100)
-      : d(0);
+  const cashInvested = options?.cashInvestedChf
+    ? d(options.cashInvestedChf)
+    : positionsCostBasis;
+
+  // Dashboard "invested" = CHF cash-in when provided; else fall back to positions cost.
+  const totalInvested = cashInvested;
+  const netTotalInvested = cashInvested;
+  const totalProfit = totalEquity.minus(totalInvested);
+  const roi = netTotalInvested.gt(0)
+    ? totalProfit.div(netTotalInvested).times(100)
+    : d(0);
 
   return {
     total_value: toDecimalString(totalValue),
@@ -82,12 +103,12 @@ export function computePortfolioSummary(
  */
 export function computeAssetAllocation(
   transactions: Transaction[],
-  currentPrices: Record<string, string>
+  currentPrices: Record<string, string>,
 ): AssetAllocationItem[] {
   const result = runCostBasis(transactions, "fifo", currentPrices);
   const total = result.unrealized_holdings.reduce(
     (s, h) => s.plus(h.current_value),
-    d(0)
+    d(0),
   );
   if (total.lte(0)) return [];
 
@@ -105,10 +126,10 @@ export function computeAssetAllocation(
  */
 export function computePerformanceOverTime(
   transactions: Transaction[],
-  currentPrices: Record<string, string>
+  currentPrices: Record<string, string>,
 ): PerformancePoint[] {
   const sortedTx = [...transactions].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
   );
   const points: PerformancePoint[] = [];
   const txByDate = new Map<string, Transaction[]>();
@@ -126,11 +147,11 @@ export function computePerformanceOverTime(
     const result = runCostBasis(runningTx, "fifo", currentPrices);
     const value = result.unrealized_holdings.reduce(
       (s, h) => s.plus(h.current_value),
-      d(0)
+      d(0),
     );
     const realized = result.realized_events.reduce(
       (s, e) => s.plus(e.realized_gain_loss),
-      d(0)
+      d(0),
     );
     points.push({
       date: dateStr,
@@ -143,11 +164,11 @@ export function computePerformanceOverTime(
   const fullResult = runCostBasis(transactions, "fifo", currentPrices);
   const totalValue = fullResult.unrealized_holdings.reduce(
     (s, h) => s.plus(h.current_value),
-    d(0)
+    d(0),
   );
   const totalRealized = fullResult.realized_events.reduce(
     (s, e) => s.plus(e.realized_gain_loss),
-    d(0)
+    d(0),
   );
   const today = new Date().toISOString().slice(0, 10);
   if (today !== lastDate) {
@@ -159,7 +180,7 @@ export function computePerformanceOverTime(
   }
 
   return points.sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
   );
 }
 

@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c7d1a0a8ade00fa36912ae8c792c6519cadfc4c76709e5a634e068458d0b6a37'>;
+  StorageHashBase<'693b2e08869d6c957424112bb48ba319af748fc3a4485934339ae70a5267b0a6'>;
 export type ExecutionHash =
   ExecutionHashBase<'656badda0d0c7a89841c84979570055e267bfed087540c02d43ffcb9e610e096'>;
 export type ProfileHash =
@@ -252,12 +252,12 @@ export type FieldOutputTypes = {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly asset: CodecTypes['pg/text@1']['output'];
       readonly value: Numeric<30, 18>;
-      readonly currency: 'CHF' | 'USD';
+      readonly currency: 'CHF' | 'USD' | 'EUR';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly Settings: {
       readonly id: CodecTypes['pg/int4@1']['output'];
-      readonly defaultCurrency: 'CHF' | 'USD';
+      readonly defaultCurrency: 'CHF' | 'USD' | 'EUR';
       readonly costBasisMethod: 'fifo' | 'lifo' | 'average_cost';
       readonly wallets: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
       readonly exchanges: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
@@ -288,7 +288,7 @@ export type FieldOutputTypes = {
       readonly totalValue: Numeric<30, 18>;
       readonly fee: Numeric<30, 18>;
       readonly feeAsset: CodecTypes['pg/text@1']['output'];
-      readonly currency: 'CHF' | 'USD' | null;
+      readonly currency: 'CHF' | 'USD' | 'EUR' | null;
       readonly fxPair: CodecTypes['pg/text@1']['output'] | null;
       readonly fxRate: Numeric<30, 18> | null;
       readonly feePricePerUnit: Numeric<30, 18> | null;
@@ -313,12 +313,12 @@ export type FieldInputTypes = {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly asset: CodecTypes['pg/text@1']['input'];
       readonly value: CodecTypes['pg/numeric@1']['input'];
-      readonly currency: 'CHF' | 'USD';
+      readonly currency: 'CHF' | 'USD' | 'EUR';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly Settings: {
       readonly id: CodecTypes['pg/int4@1']['input'];
-      readonly defaultCurrency: 'CHF' | 'USD';
+      readonly defaultCurrency: 'CHF' | 'USD' | 'EUR';
       readonly costBasisMethod: 'fifo' | 'lifo' | 'average_cost';
       readonly wallets: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
       readonly exchanges: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
@@ -349,7 +349,7 @@ export type FieldInputTypes = {
       readonly totalValue: CodecTypes['pg/numeric@1']['input'];
       readonly fee: CodecTypes['pg/numeric@1']['input'];
       readonly feeAsset: CodecTypes['pg/text@1']['input'];
-      readonly currency: 'CHF' | 'USD' | null;
+      readonly currency: 'CHF' | 'USD' | 'EUR' | null;
       readonly fxPair: CodecTypes['pg/text@1']['input'] | null;
       readonly fxRate: CodecTypes['pg/numeric@1']['input'] | null;
       readonly feePricePerUnit: CodecTypes['pg/numeric@1']['input'] | null;
@@ -372,14 +372,14 @@ export type StorageColumnTypes = {
     };
     readonly prices: {
       readonly asset: CodecTypes['pg/text@1']['output'];
-      readonly currency: 'CHF' | 'USD';
+      readonly currency: 'CHF' | 'USD' | 'EUR';
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly value: Numeric<30, 18>;
     };
     readonly settings: {
       readonly costBasisMethod: 'fifo' | 'lifo' | 'average_cost';
-      readonly defaultCurrency: 'CHF' | 'USD';
+      readonly defaultCurrency: 'CHF' | 'USD' | 'EUR';
       readonly exchanges: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly platformColor:
@@ -403,7 +403,7 @@ export type StorageColumnTypes = {
       readonly amount: Numeric<30, 18>;
       readonly asset: CodecTypes['pg/text@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly currency: 'CHF' | 'USD' | null;
+      readonly currency: 'CHF' | 'USD' | 'EUR' | null;
       readonly date: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly exchange: CodecTypes['pg/text@1']['output'];
       readonly fee: Numeric<30, 18>;
@@ -433,14 +433,14 @@ export type StorageColumnInputTypes = {
     };
     readonly prices: {
       readonly asset: CodecTypes['pg/text@1']['input'];
-      readonly currency: 'CHF' | 'USD';
+      readonly currency: 'CHF' | 'USD' | 'EUR';
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly value: CodecTypes['pg/numeric@1']['input'];
     };
     readonly settings: {
       readonly costBasisMethod: 'fifo' | 'lifo' | 'average_cost';
-      readonly defaultCurrency: 'CHF' | 'USD';
+      readonly defaultCurrency: 'CHF' | 'USD' | 'EUR';
       readonly exchanges: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly platformColor:
@@ -464,7 +464,7 @@ export type StorageColumnInputTypes = {
       readonly amount: CodecTypes['pg/numeric@1']['input'];
       readonly asset: CodecTypes['pg/text@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly currency: 'CHF' | 'USD' | null;
+      readonly currency: 'CHF' | 'USD' | 'EUR' | null;
       readonly date: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly exchange: CodecTypes['pg/text@1']['input'];
       readonly fee: CodecTypes['pg/numeric@1']['input'];
@@ -790,7 +790,7 @@ type ContractBase = Omit<
             };
             readonly Currency: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['CHF', 'USD'];
+              readonly values: readonly ['CHF', 'USD', 'EUR'];
             };
             readonly PlatformColor: {
               readonly kind: 'valueSet';
@@ -1122,6 +1122,7 @@ type ContractBase = Omit<
             readonly members: readonly [
               { readonly name: 'CHF'; readonly value: 'CHF' },
               { readonly name: 'USD'; readonly value: 'USD' },
+              { readonly name: 'EUR'; readonly value: 'EUR' },
             ];
           };
           readonly CostBasisMethod: {

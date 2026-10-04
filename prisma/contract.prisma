@@ -19,6 +19,7 @@ enum Currency {
   @@type("pg/text@1")
   CHF
   USD
+  EUR
 }
 
 enum CostBasisMethod {

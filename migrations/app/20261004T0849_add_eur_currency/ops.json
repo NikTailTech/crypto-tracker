@@ -1,0 +1,254 @@
+[
+  {
+    "id": "dropCheckConstraint.prices.prices_currency_check_339fc23a",
+    "label": "Drop check constraint \"prices_currency_check_339fc23a\" on \"prices\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "prices_currency_check_339fc23a",
+        "table": "prices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"prices_currency_check_339fc23a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_currency_check_339fc23a",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"prices_currency_check_339fc23a\"",
+        "sql": "ALTER TABLE \"public\".\"prices\" DROP CONSTRAINT \"prices_currency_check_339fc23a\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"prices_currency_check_339fc23a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_currency_check_339fc23a",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.settings.settings_defaultCurrency_check_3bec0c7b",
+    "label": "Drop check constraint \"settings_defaultCurrency_check_3bec0c7b\" on \"settings\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "settings_defaultCurrency_check_3bec0c7b",
+        "table": "settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"settings_defaultCurrency_check_3bec0c7b\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "settings_defaultCurrency_check_3bec0c7b",
+          "public",
+          "\"public\".\"settings\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"settings_defaultCurrency_check_3bec0c7b\"",
+        "sql": "ALTER TABLE \"public\".\"settings\" DROP CONSTRAINT \"settings_defaultCurrency_check_3bec0c7b\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"settings_defaultCurrency_check_3bec0c7b\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "settings_defaultCurrency_check_3bec0c7b",
+          "public",
+          "\"public\".\"settings\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.transactions.transactions_currency_check_339fc23a",
+    "label": "Drop check constraint \"transactions_currency_check_339fc23a\" on \"transactions\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "transactions_currency_check_339fc23a",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"transactions_currency_check_339fc23a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_currency_check_339fc23a",
+          "public",
+          "\"public\".\"transactions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"transactions_currency_check_339fc23a\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" DROP CONSTRAINT \"transactions_currency_check_339fc23a\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"transactions_currency_check_339fc23a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_currency_check_339fc23a",
+          "public",
+          "\"public\".\"transactions\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.prices.prices_currency_check_95cc498c",
+    "label": "Add check constraint \"prices_currency_check_95cc498c\" on \"prices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "prices_currency_check_95cc498c",
+        "table": "prices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"prices_currency_check_95cc498c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_currency_check_95cc498c",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"prices_currency_check_95cc498c\"",
+        "sql": "ALTER TABLE \"public\".\"prices\" ADD CONSTRAINT \"prices_currency_check_95cc498c\" CHECK (\"currency\" IN ('CHF', 'USD', 'EUR'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"prices_currency_check_95cc498c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prices_currency_check_95cc498c",
+          "public",
+          "\"public\".\"prices\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.settings.settings_defaultCurrency_check_80578041",
+    "label": "Add check constraint \"settings_defaultCurrency_check_80578041\" on \"settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "settings_defaultCurrency_check_80578041",
+        "table": "settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"settings_defaultCurrency_check_80578041\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "settings_defaultCurrency_check_80578041",
+          "public",
+          "\"public\".\"settings\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"settings_defaultCurrency_check_80578041\"",
+        "sql": "ALTER TABLE \"public\".\"settings\" ADD CONSTRAINT \"settings_defaultCurrency_check_80578041\" CHECK (\"defaultCurrency\" IN ('CHF', 'USD', 'EUR'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"settings_defaultCurrency_check_80578041\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "settings_defaultCurrency_check_80578041",
+          "public",
+          "\"public\".\"settings\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.transactions.transactions_currency_check_95cc498c",
+    "label": "Add check constraint \"transactions_currency_check_95cc498c\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "transactions_currency_check_95cc498c",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"transactions_currency_check_95cc498c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_currency_check_95cc498c",
+          "public",
+          "\"public\".\"transactions\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"transactions_currency_check_95cc498c\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" ADD CONSTRAINT \"transactions_currency_check_95cc498c\" CHECK (\"currency\" IN ('CHF', 'USD', 'EUR'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"transactions_currency_check_95cc498c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_currency_check_95cc498c",
+          "public",
+          "\"public\".\"transactions\""
+        ]
+      }
+    ]
+  }
+]

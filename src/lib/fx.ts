@@ -1,15 +1,16 @@
 import { d, toDecimalString } from "@/lib/decimal";
 import type { Transaction } from "@/types";
-import type { PriceEntry } from "@/lib/storage";
+import type { PriceEntry } from "@/lib/priceTypes";
 import type { ExchangeRatesMap } from "@/lib/storage";
 
-type Fiat = "CHF" | "USD";
+type Fiat = "CHF" | "USD" | "EUR";
 
 const DEFAULT_USD_CHF = "1.28205128";
 const DEFAULT_CHF_USD = "0.78";
 
 function normalizeFiat(value: string | undefined, fallback: Fiat = "CHF"): Fiat {
-  return value === "USD" ? "USD" : fallback;
+  if (value === "USD" || value === "EUR" || value === "CHF") return value;
+  return fallback;
 }
 
 function resolveRate(
@@ -28,6 +29,8 @@ function resolveRate(
     return exchangeRates?.["USD/CHF"] ?? DEFAULT_USD_CHF;
   if (from === "CHF" && to === "USD")
     return exchangeRates?.["CHF/USD"] ?? DEFAULT_CHF_USD;
+  // EUR conversions fall back via USD when only USD/CHF is known.
+  if (from === "EUR" || to === "EUR") return "1";
   return "1";
 }
 
@@ -83,7 +86,7 @@ export function convertTransactionToCurrency(
   }
 
   const feeAsset = normalizeFiat(tx.fee_asset, target);
-  if (feeAsset === "CHF" || feeAsset === "USD") {
+  if (feeAsset === "CHF" || feeAsset === "USD" || feeAsset === "EUR") {
     converted.fee = convertAmount(
       tx.fee,
       feeAsset,

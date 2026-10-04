@@ -92,13 +92,15 @@ describe("runCostBasis", () => {
 });
 
 describe("CHF cash invested", () => {
-  it("counts only CHF-paid buys", () => {
+  it("counts CHF-paid buys and only CHF fees", () => {
     const transactions: Transaction[] = [
       tx({
         id: "1",
         asset: "BTC",
         total_value: "200",
-        fee: "0.5",
+        fee: "0.00001",
+        fee_asset: "BTC",
+        fee_price_per_unit: "50000",
         currency: "CHF",
       }),
       tx({
@@ -106,6 +108,7 @@ describe("CHF cash invested", () => {
         asset: "USD",
         total_value: "100",
         fee: "0.2",
+        fee_asset: "CHF",
         currency: "CHF",
       }),
       tx({
@@ -116,7 +119,40 @@ describe("CHF cash invested", () => {
         currency: "USD",
       }),
     ];
-    expect(computeChfCashInvested(transactions)).toBe("300.7");
+    // BTC fee in BTC does not add CHF; USD/CHF fee 0.2 does → 200 + 100.2
+    expect(computeChfCashInvested(transactions)).toBe("300.2");
+  });
+
+  it("prefers CHF deposits over trade spend for invested capital", () => {
+    const transactions: Transaction[] = [
+      tx({
+        id: "dep",
+        type: "transfer",
+        asset: "CHF",
+        amount: "500",
+        total_value: "500",
+        notes: "Kraken deposit",
+        currency: "CHF",
+      }),
+      tx({
+        id: "dep2",
+        type: "transfer",
+        asset: "CHF",
+        amount: "500",
+        total_value: "500",
+        notes: "Kraken deposit",
+        currency: "CHF",
+      }),
+      tx({
+        id: "buy",
+        asset: "BTC",
+        total_value: "499",
+        fee: "1",
+        fee_asset: "CHF",
+        currency: "CHF",
+      }),
+    ];
+    expect(computeChfCashInvested(transactions)).toBe("1000");
   });
 
   it("uses cash-in override for invested metrics", () => {

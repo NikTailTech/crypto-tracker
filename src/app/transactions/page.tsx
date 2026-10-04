@@ -65,9 +65,13 @@ export default function TransactionsPage() {
       }
       const skipped = data.errors?.length ?? 0;
       const formatLabel =
-        data.format === "kraken" ? "Kraken" : "generic CSV";
+        data.format === "kraken"
+          ? "Kraken trades"
+          : data.format === "kraken_ledger"
+            ? "Kraken Earn/ledger rewards"
+            : "generic CSV";
       setImportMessage(
-        `Imported ${data.imported ?? 0} ${formatLabel} trade(s)${
+        `Imported ${data.imported ?? 0} ${formatLabel} row(s)${
           skipped > 0 ? ` · ${skipped} skipped/warning(s)` : ""
         }`,
       );

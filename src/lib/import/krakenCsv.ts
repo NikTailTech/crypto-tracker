@@ -7,6 +7,9 @@ const KRAKEN_REQUIRED_HEADERS = ["txid", "pair", "time", "type", "price", "cost"
 /** Fiat quotes we also hold as assets (e.g. USD bought with CHF then spent on ADA). */
 const TRACKED_QUOTE_ASSETS = new Set(["USD", "EUR"]);
 
+/** Fiat assets — fees on these pairs stay in the quote currency. */
+const FIAT_ASSETS = new Set(["USD", "EUR", "CHF"]);
+
 export function isKrakenSpotTradesCsv(headers: string[]): boolean {
   const set = new Set(headers.map((h) => h.toLowerCase().replace(/^"|"$/g, "").trim()));
   return KRAKEN_REQUIRED_HEADERS.every((h) => set.has(h));
@@ -53,6 +56,9 @@ export function quoteDisposalId(buyId: string): string {
 /**
  * When buying crypto with a tracked quote asset (e.g. ADA/USD), also dispose that
  * quote so USD→ADA is not double-counted in invested capital.
+ *
+ * Quote spent is the trade `cost` only: Kraken trade fees on crypto pairs are
+ * modeled as base-currency fees, so they do not consume extra USD/EUR.
  */
 export function buildQuoteDisposal(buy: Transaction): Transaction | null {
   const quote = buy.currency;
@@ -60,7 +66,7 @@ export function buildQuoteDisposal(buy: Transaction): Transaction | null {
   if (!quote || !TRACKED_QUOTE_ASSETS.has(quote)) return null;
   if (buy.asset === quote) return null;
 
-  const spent = toDecimalString(d(buy.total_value).plus(buy.fee || "0"));
+  const spent = toDecimalString(d(buy.total_value));
   return {
     id: quoteDisposalId(buy.id),
     date: buy.date,
@@ -100,8 +106,12 @@ export interface KrakenParseResult {
 
 /**
  * Parse a Kraken spot trades CSV into app Transaction records.
- * Keeps fields that map to the DB; ignores margin/ledger/misc columns.
- * Buys paid in USD/EUR also emit a quote sell so bridge fiat is not double-counted.
+ *
+ * Kraken's trade export always shows `fee` in the quote currency, even when the
+ * account preference deducts fees from the base asset. For crypto buys we store
+ * the net base amount credited and record the fee in the base asset (with
+ * fee_price_per_unit for quote-equivalent cost basis). Fiat buys (e.g. USD/CHF)
+ * keep quote-currency fees and full volume.
  */
 export function parseKrakenSpotTradesCsv(
   rows: Record<string, string>[],
@@ -122,22 +132,41 @@ export function parseKrakenSpotTradesCsv(
       }
 
       const { asset, quote } = parsePair(pair);
-      const amount = normalizeDecimal(row.vol ?? "") || "0";
-      const pricePerUnit = normalizeDecimal(row.price ?? "") || "0";
+      const vol = d(normalizeDecimal(row.vol ?? "") || "0");
+      const pricePerUnit = d(normalizeDecimal(row.price ?? "") || "0");
       const totalValue = normalizeDecimal(row.cost ?? "") || "0";
-      const fee = normalizeDecimal(row.fee ?? "") || "0";
+      const feeQuote = d(normalizeDecimal(row.fee ?? "") || "0");
       const currency = mapCurrency(quote);
+      const type = mapType(typeRaw);
+
+      const feeInBase =
+        type === "buy" && !FIAT_ASSETS.has(asset) && pricePerUnit.gt(0) && feeQuote.gt(0);
+
+      let amount = vol;
+      let fee = feeQuote;
+      let feeAsset = quote;
+      let feePricePerUnit: string | undefined;
+
+      if (feeInBase) {
+        const feeBase = feeQuote.div(pricePerUnit);
+        amount = vol.minus(feeBase);
+        if (amount.lt(0)) amount = d(0);
+        fee = feeBase;
+        feeAsset = asset;
+        feePricePerUnit = toDecimalString(pricePerUnit);
+      }
 
       const tx: Transaction = {
         id: txid,
         date: parseKrakenTime(time),
-        type: mapType(typeRaw),
+        type,
         asset,
-        amount,
-        price_per_unit: pricePerUnit,
+        amount: toDecimalString(amount),
+        price_per_unit: toDecimalString(pricePerUnit),
         total_value: totalValue,
-        fee,
-        fee_asset: quote,
+        fee: toDecimalString(fee),
+        fee_asset: feeAsset,
+        ...(feePricePerUnit ? { fee_price_per_unit: feePricePerUnit } : {}),
         ...(currency ? { currency } : {}),
         wallet: "Kraken",
         exchange: "Kraken",

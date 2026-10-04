@@ -20,11 +20,16 @@ function isDisposal(type: Transaction["type"]): boolean {
   return (DISPOSAL_TYPES as readonly string[]).includes(type);
 }
 
-/** Synthetic USD/EUR sell for Kraken quote legs — inventory only, not a real liquidation. */
+/**
+ * Inventory-only disposals (not cash liquidations): Kraken USD/EUR quote legs
+ * and Instant dust conversions. Still consume lots; realized P&amp;L is ignored.
+ */
 export function isQuoteDisposal(tx: Transaction): boolean {
   return (
     tx.type === "sell" &&
-    (tx.id.endsWith("-quote") || tx.notes.startsWith("Quote disposal"))
+    (tx.id.endsWith("-quote") ||
+      tx.notes.startsWith("Quote disposal") ||
+      tx.notes.startsWith("Instant conversion"))
   );
 }
 

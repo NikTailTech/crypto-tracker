@@ -8,6 +8,10 @@ import {
   isKrakenSpotTradesCsv,
   parseKrakenSpotTradesCsv,
 } from "@/lib/import/krakenCsv";
+import {
+  isKrakenLedgerCsv,
+  parseKrakenLedgerCsv,
+} from "@/lib/import/krakenLedger";
 
 export { normalizeDecimal };
 
@@ -144,7 +148,7 @@ export async function POST(request: Request) {
     }
 
     let parsed: { transactions: Transaction[]; errors: string[] };
-    let format: "kraken" | "generic" = "generic";
+    let format: "kraken" | "kraken_ledger" | "generic" = "generic";
 
     if (isKrakenSpotTradesCsv(headers)) {
       format = "kraken";
@@ -152,6 +156,22 @@ export async function POST(request: Request) {
       const validated: Transaction[] = [];
       const errors = [...kraken.errors];
       for (const tx of kraken.transactions) {
+        try {
+          validateTransaction(tx);
+          validated.push(tx);
+        } catch (err) {
+          errors.push(
+            `${tx.id}: ${err instanceof Error ? err.message : "Invalid"}`,
+          );
+        }
+      }
+      parsed = { transactions: validated, errors };
+    } else if (isKrakenLedgerCsv(headers)) {
+      format = "kraken_ledger";
+      const ledger = parseKrakenLedgerCsv(rows, headers);
+      const validated: Transaction[] = [];
+      const errors = [...ledger.errors];
+      for (const tx of ledger.transactions) {
         try {
           validateTransaction(tx);
           validated.push(tx);

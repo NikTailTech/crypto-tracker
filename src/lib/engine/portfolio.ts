@@ -12,18 +12,26 @@ import { d, toDecimalString } from "@/lib/decimal";
 const METHODS: CostBasisMethod[] = ["fifo", "lifo", "average_cost"];
 const ACQUISITION_TYPES = ["buy", "staking_reward", "airdrop"] as const;
 
-function feeValueInReportingCurrency(tx: Transaction) {
-  if (tx.fee_price_per_unit) {
-    return d(tx.fee).times(tx.fee_price_per_unit);
-  }
-  return d(tx.fee);
+function isChfDeposit(tx: Transaction): boolean {
+  if (tx.type !== "transfer") return false;
+  if (tx.asset.toUpperCase() !== "CHF") return false;
+  const notes = tx.notes.toLowerCase();
+  return notes.includes("deposit") || notes.includes("kraken deposit");
 }
 
 /**
- * CHF cash deployed: buys paid in CHF (BTC/ETH/USD bridge), including fees.
- * Excludes crypto buys paid in USD/EUR (those recycle already-counted CHF).
+ * CHF cash invested from the bank:
+ * - Prefer sum of CHF deposits (ledger), e.g. 8 × 500 = 4000
+ * - Fallback: CHF spent on buys (trade costs + CHF fees only)
  */
 export function computeChfCashInvested(transactions: Transaction[]): string {
+  const deposits = transactions.filter(isChfDeposit);
+  if (deposits.length > 0) {
+    return toDecimalString(
+      deposits.reduce((sum, tx) => sum.plus(d(tx.amount)), d(0)),
+    );
+  }
+
   return toDecimalString(
     transactions
       .filter(
@@ -31,11 +39,14 @@ export function computeChfCashInvested(transactions: Transaction[]): string {
           (ACQUISITION_TYPES as readonly string[]).includes(tx.type) &&
           (tx.currency ?? "CHF") === "CHF",
       )
-      .reduce(
-        (sum, tx) =>
-          sum.plus(d(tx.total_value)).plus(feeValueInReportingCurrency(tx)),
-        d(0),
-      ),
+      .reduce((sum, tx) => {
+        let next = sum.plus(d(tx.total_value));
+        const feeAsset = (tx.fee_asset || "CHF").toUpperCase();
+        if (feeAsset === "CHF") {
+          next = next.plus(d(tx.fee || "0"));
+        }
+        return next;
+      }, d(0)),
   );
 }
 

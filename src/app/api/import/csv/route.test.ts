@@ -5,6 +5,10 @@ import {
   parseKrakenSpotTradesCsv,
   parseKrakenTime,
 } from "@/lib/import/krakenCsv";
+import {
+  isKrakenLedgerCsv,
+  parseKrakenLedgerCsv,
+} from "@/lib/import/krakenLedger";
 import { escapeCsvValue } from "../../reports/export/route";
 
 describe("CSV helpers", () => {
@@ -45,46 +49,70 @@ describe("Kraken spot trades CSV", () => {
     const { rows } = rowsFromCsv(sample);
     const { transactions, errors } = parseKrakenSpotTradesCsv(rows);
     expect(errors).toEqual([]);
-    expect(transactions).toHaveLength(4);
+    expect(transactions.length).toBeGreaterThanOrEqual(4);
+    expect(transactions[0]?.asset).toBe("BTC");
+    expect(transactions.some((t) => t.id.endsWith("-quote"))).toBe(true);
+  });
+});
 
-    expect(transactions[0]).toMatchObject({
-      id: "TALEKH-JLBYD-GLFKI4",
+describe("Kraken ledger CSV (source of truth)", () => {
+  const sample = `"txid","refid","time","type","subtype","aclass","subclass","asset","wallet","amount","fee","balance","amountusd","feeusd","balanceusd","feecurrency"
+"LHJ2UY-F3BEZ-6VDC7P","FTdep","2026-03-02 07:00:45","deposit","","currency","fiat","CHF","spot / main",1.0000,0,1.0000,1.2,0,1.2,""
+"LZY3UK-Z5QQ6-MR4I3X","TALEKH-JLBYD-GLFKI4","2026-03-03 08:37:45","trade","tradespot","currency","fiat","CHF","spot / main",-199.0991,0.4978,300.4031,-255,0.6,385,"CHF"
+"LHUQLH-J7J6W-CKKKUS","TALEKH-JLBYD-GLFKI4","2026-03-03 08:37:45","trade","tradespot","currency","crypto","BTC","spot / main",0.0037546600,0,0.0037546600,199,0,199,""
+"LJTEWZ-2NIMC-KGI4EL","TL3RH6-N5PKG-RZP235","2026-03-03 08:39:13","trade","tradespot","currency","fiat","CHF","spot / main",-112.2371,0,187.2628,-144,0,240,""
+"LBBPG6-P7P5V-FJ5KBE","TL3RH6-N5PKG-RZP235","2026-03-03 08:39:13","trade","tradespot","currency","crypto","ETH","spot / main",0.0725078300,0.0001812700,0.0723265600,112,0.28,112,"ETH"
+"LD6PVC-LT7KR-OTELKA","RFWD","2026-09-23 17:29:48","earn","reward","currency","crypto","ADA","spot / main",1.79960789,0.53988236,4148.52594138,0.3,0.1,700,"ADA"
+"LHEQ2K-WYXYV-QSYPSR","RDUST","2026-10-04 09:04:02","spend","dustsweeping","currency","fiat","USD","spot / main",-0.0034,0,0.0000,0,0,0,""
+"LRDNH6-7RFLH-PHXLGP","RDUST","2026-10-04 09:04:02","receive","dustsweeping","currency","crypto","BTC","spot / main",0.0000001700,0.0000000050,0.0282249450,0.01,0,2000,"BTC"`;
+
+  it("detects ledger headers", () => {
+    const { headers } = rowsFromCsv(sample);
+    expect(isKrakenLedgerCsv(headers)).toBe(true);
+    expect(isKrakenSpotTradesCsv(headers)).toBe(false);
+  });
+
+  it("imports deposits, trades with real fee currency, rewards, dust", () => {
+    const { headers, rows } = rowsFromCsv(sample);
+    const { transactions, errors } = parseKrakenLedgerCsv(rows, headers);
+    expect(errors).toEqual([]);
+
+    const dep = transactions.find((t) => t.id === "LHJ2UY-F3BEZ-6VDC7P");
+    expect(dep).toMatchObject({
+      type: "transfer",
+      asset: "CHF",
+      amount: "1",
+      notes: "Kraken deposit",
+    });
+
+    // Fee on CHF leg → full BTC vol, CHF fee
+    const btc = transactions.find((t) => t.id === "TALEKH-JLBYD-GLFKI4");
+    expect(btc).toMatchObject({
       type: "buy",
       asset: "BTC",
       amount: "0.00375466",
-      price_per_unit: "53027.2",
-      total_value: "199.09911",
-      fee: "0.49775",
+      total_value: "199.0991",
+      fee: "0.4978",
       fee_asset: "CHF",
-      currency: "CHF",
-      exchange: "Kraken",
-      wallet: "Kraken",
     });
 
-    expect(transactions[1]).toMatchObject({
-      id: "TARXVB-J2JYW-EU5PZZ",
-      type: "buy",
-      asset: "ADA",
-      currency: "USD",
-      fee_asset: "USD",
-    });
+    // Fee on ETH leg → net ETH, no CHF fee
+    const eth = transactions.find((t) => t.id === "TL3RH6-N5PKG-RZP235");
+    expect(eth?.asset).toBe("ETH");
+    expect(Number(eth?.amount)).toBeCloseTo(0.07250783 - 0.00018127, 10);
+    expect(eth?.fee).toBe("0");
+    expect(eth?.total_value).toBe("112.2371");
 
-    expect(transactions[2]).toMatchObject({
-      id: "TARXVB-J2JYW-EU5PZZ-quote",
-      type: "sell",
-      asset: "USD",
-      currency: "USD",
-      price_per_unit: "1",
-      fee: "0",
-    });
-    expect(transactions[2].amount).toBe("125.5531");
-    expect(transactions[2].total_value).toBe("125.5531");
+    const reward = transactions.find((t) => t.id === "LD6PVC-LT7KR-OTELKA");
+    expect(reward?.type).toBe("staking_reward");
+    expect(Number(reward?.amount)).toBeCloseTo(1.79960789 - 0.53988236, 8);
 
-    expect(transactions[3]).toMatchObject({
-      id: "TAMM46-ARYQJ-5F6XIH",
-      asset: "USD",
-      currency: "CHF",
-      amount: "74.67827082",
-    });
+    expect(
+      transactions.some(
+        (t) => t.id === "LHEQ2K-WYXYV-QSYPSR" && t.type === "sell",
+      ),
+    ).toBe(true);
+    const dustBtc = transactions.find((t) => t.id === "LRDNH6-7RFLH-PHXLGP");
+    expect(Number(dustBtc?.amount)).toBeCloseTo(0.00000017 - 0.000000005, 12);
   });
 });

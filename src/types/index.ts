@@ -26,7 +26,7 @@ export interface Transaction {
   fee: string;
   fee_asset: string;
   /** Currency used for price_per_unit and total_value on this transaction. */
-  currency?: "CHF" | "USD";
+  currency?: "CHF" | "USD" | "EUR";
   /** Optional explicit FX pair used at trade time, e.g. USD/CHF. */
   fx_pair?: "USD/CHF" | "CHF/USD";
   /** Optional FX rate at trade time for the selected pair. */

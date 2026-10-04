@@ -80,9 +80,10 @@ function normalizeAsset(raw: string): string {
   return ASSET_ALIASES[cleaned] ?? cleaned;
 }
 
-function mapCurrency(asset: string): "CHF" | "USD" | undefined {
+function mapCurrency(asset: string): "CHF" | "USD" | "EUR" | undefined {
   if (asset === "CHF") return "CHF";
   if (asset === "USD") return "USD";
+  if (asset === "EUR") return "EUR";
   return undefined;
 }
 

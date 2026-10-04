@@ -87,7 +87,12 @@ function parseGenericRows(
     const currencyRaw = (
       currencyCol >= 0 ? getByHeader(currencyCol) : ""
     ).toUpperCase();
-    const currency = currencyRaw === "USD" ? "USD" : "CHF";
+    const currency =
+      currencyRaw === "USD"
+        ? "USD"
+        : currencyRaw === "EUR"
+          ? "EUR"
+          : "CHF";
     const fxPairRaw =
       fxPairCol >= 0 ? getByHeader(fxPairCol).trim().toUpperCase() : "";
     const fx_pair =

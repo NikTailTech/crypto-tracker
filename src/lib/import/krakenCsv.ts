@@ -43,9 +43,9 @@ function mapType(raw: string): TransactionType {
   return "buy";
 }
 
-function mapCurrency(quote: string): "CHF" | "USD" | undefined {
+function mapCurrency(quote: string): "CHF" | "USD" | "EUR" | undefined {
   const q = quote.toUpperCase();
-  if (q === "CHF" || q === "USD") return q;
+  if (q === "CHF" || q === "USD" || q === "EUR") return q;
   return undefined;
 }
 

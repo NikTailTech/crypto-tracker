@@ -24,7 +24,7 @@ export const transactionSchema = z.object({
   total_value: decimalString,
   fee: decimalString,
   fee_asset: z.string(),
-  currency: z.enum(["CHF", "USD"]).optional(),
+  currency: z.enum(["CHF", "USD", "EUR"]).optional(),
   fx_pair: z.enum(["USD/CHF", "CHF/USD"]).optional(),
   fx_rate: z.optional(decimalString),
   fee_price_per_unit: z.optional(decimalString),

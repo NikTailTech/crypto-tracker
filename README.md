@@ -1,96 +1,10 @@
 # Crypto Tracker
 
-A modern Next.js app to track crypto transactions, calculate cost basis, and monitor portfolio performance with high precision.
+Self-hosted Next.js app to track crypto transactions, calculate cost basis, and monitor portfolio performance with high-precision decimal math.
 
-Built for personal portfolio management, tax prep workflows, and strategy comparison (FIFO, LIFO, Average Cost).
+Built for personal portfolio management, tax-prep workflows, and strategy comparison (FIFO, LIFO, Average Cost).
 
-## Why this project
-
-- Track all your transactions in one place
-- Get accurate realized and unrealized PnL
-- Compare cost basis methods side by side
-- Export tax data as CSV/JSON
-- Persist everything in PostgreSQL via Prisma 8
-
-## Quick start
-
-### Requirements
-
-- Node.js 22.18+
-- Docker (for local PostgreSQL) or another Postgres 17 instance
-- npm
-
-### Database
-
-```bash
-docker compose up -d
-cp .env.example .env
-```
-
-`.env` must contain `DATABASE_URL`. Then apply the schema (first run):
-
-```bash
-npx prisma db migrate
-```
-
-If the database is empty and you have not applied migrations yet:
-
-```bash
-npx prisma db init
-```
-
-### Install and run
-
-```bash
-npm install
-npm run prisma:emit
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) and you will be redirected to `/dashboard`.
-
-### Useful commands
-
-```bash
-npm run dev          # Start local dev server
-npm run build        # Build for production
-npm run start        # Start production build
-npm run lint         # Lint the project
-npm test             # Run test suite (Vitest)
-npm run prisma:emit  # Regenerate contract.json / contract.d.ts
-```
-
-## How the application works
-
-### 1) Data storage
-
-All application data lives in PostgreSQL. Prisma 8 reads `prisma/contract.prisma` and the runtime client in `src/lib/db.ts`. Access from API routes goes through `src/lib/storage.ts`.
-
-Tables: `transactions`, `settings`, `prices`, `exchange_rates`.
-
-JSON backup export/import is only an interchange format (`/api/backup`, `/api/import`), not the source of truth.
-
-### 2) Processing flow
-
-UI page -> API route -> validation (Zod) -> Prisma/PostgreSQL + engine -> response -> UI update
-
-Key engine responsibilities:
-
-- Parse transactions chronologically
-- Build and consume lots by strategy (FIFO/LIFO/Average Cost)
-- Include fees in cost basis math
-- Track realized events and open holdings
-- Calculate dashboard summary, allocation, and performance data
-
-### 3) Pricing and currency logic
-
-Portfolio valuation price source order:
-
-1. `GET /api/portfolio?prices=BTC:...,ETH:...` query override
-2. Prices stored in PostgreSQL
-3. Last known transaction price per asset
-
-Transactions and prices are normalized via exchange rates for consistent portfolio/tax calculations.
+> **Not financial, tax, or legal advice.** Reports can support your own workflows; verify outputs before filing or making decisions.
 
 ## Features
 
@@ -98,44 +12,164 @@ Transactions and prices are normalized via exchange rates for consistent portfol
 - Decimal-safe financial math (`decimal.js`)
 - Transaction types: buy, sell, swap, transfer, staking reward, airdrop, fee-only
 - Cost basis engine: FIFO, LIFO, Average Cost
-- Realized/unrealized PnL, ROI, fees, strategy comparison
+- Realized / unrealized PnL, ROI, fees, and side-by-side strategy comparison
 - Dashboard charts (allocation + performance)
-- Transaction CRUD + CSV import
-- Tax report generation by year
-- CSV/JSON report export
-- Backup export/import
+- Transaction CRUD
+- CSV import, including Kraken spot trades and ledger exports
+- Live price refresh from Kraken public ticker (for registered assets only)
+- Tax report by year + CSV/JSON export
+- Backup export / import
 - Theme: light, dark, system
 - Customizable platform accent color
 
+## Requirements
+
+- Node.js **22.18+**
+- npm
+- Docker (recommended) **or** another PostgreSQL **17** instance
+
+## Quick start
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/NikTailTech/crypto-tracker.git
+cd crypto-tracker
+npm install
+```
+
+### 2. Database
+
+Start local PostgreSQL (credentials match `.env.example`):
+
+```bash
+docker compose up -d
+cp .env.example .env
+```
+
+`.env` must contain `DATABASE_URL`, for example:
+
+```env
+DATABASE_URL="postgresql://crypto:crypto_dev_password@localhost:5432/crypto_tracker?schema=public"
+```
+
+Apply the schema (first run):
+
+```bash
+npx prisma db migrate
+```
+
+If you prefer initializing an empty contract against a fresh database:
+
+```bash
+npx prisma db init
+```
+
+### 3. Run the app
+
+```bash
+npm run prisma:emit
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) — you are redirected to `/dashboard`.
+
+### Useful commands
+
+```bash
+npm run dev          # Local development server
+npm run build        # Production build
+npm run start        # Run production build
+npm run lint         # ESLint
+npm test             # Vitest suite
+npm run prisma:emit  # Regenerate contract.json / contract.d.ts
+```
+
+## Privacy and security
+
+- Designed for **local / self-hosted** use. There is no multi-user auth layer.
+- All portfolio data lives in **your** PostgreSQL instance.
+- Do not expose the app to the public internet without adding authentication and hardening.
+- Keep `.env` private. Only `.env.example` is committed.
+- Kraken price refresh uses the **public** ticker API (no API key). CSV import stays on your machine.
+
+## How it works
+
+### Data storage
+
+Application data lives in PostgreSQL. Prisma 8 reads `prisma/contract.prisma`; the runtime client is in `src/lib/db.ts`. API routes access data through `src/lib/storage.ts`.
+
+Tables: `transactions`, `settings`, `prices`, `exchange_rates`.
+
+JSON backup export/import (`/api/backup`, `/api/import`) is an interchange format only — PostgreSQL is the source of truth.
+
+### Processing flow
+
+```text
+UI page → API route → Zod validation → Prisma / PostgreSQL + engine → response → UI
+```
+
+The engine:
+
+- Orders transactions chronologically
+- Builds and consumes lots by strategy (FIFO / LIFO / Average Cost)
+- Includes fees in cost basis
+- Tracks realized events and open holdings
+- Produces dashboard summary, allocation, and performance data
+
+### Pricing and FX
+
+Portfolio valuation price source order:
+
+1. `GET /api/portfolio?prices=BTC:...,ETH:...` query override
+2. Prices stored in PostgreSQL
+3. Last known transaction price per asset
+
+### Prices and Kraken refresh
+
+On **Prices**, add the tokens you track, then optionally use **Refresh from Kraken**.
+
+- Refresh updates only assets **already registered** in Prices.
+- Supported live symbols today: `BTC`, `ETH`, `ADA`, `USD`.
+- If Prices is empty, the app asks you to add at least one token first (it will not invent a default set of coins).
+- Quotes are stored in CHF, EUR, and USD. Portfolio valuation prefers CHF.
+
+### Kraken CSV import
+
+On **Transactions**, you can import:
+
+- Kraken **spot trades** CSV
+- Kraken **ledger** CSV (used as source of truth for deposits, Earn rewards, and related legs)
+
+Unsupported CSV layouts are rejected with a clear error.
+
 ## Pages
 
-- `/dashboard` - overview, allocation, performance, strategy comparison
-- `/transactions` - list, filter, sort, add/edit/delete, CSV import
-- `/assets/[symbol]` - single asset detail and history
-- `/prices` - manage current prices by symbol/currency
-- `/reports` - tax report by year + export
-- `/settings` - app configuration, exchange rates, backup/restore
+| Route | Purpose |
+| --- | --- |
+| `/dashboard` | Overview, allocation, performance, strategy comparison |
+| `/transactions` | List, filter, sort, CRUD, CSV import |
+| `/assets/[symbol]` | Single-asset detail and history |
+| `/prices` | Manual quotes + Kraken refresh |
+| `/reports` | Tax report by year + export |
+| `/settings` | App config, FX rates, backup / restore |
 
 ## API overview
 
-- `GET /api/prices` - get prices
-- `PUT /api/prices` - update prices
-- `GET /api/transactions` - list all transactions
-- `POST /api/transactions` - create transaction
-- `PUT /api/transactions` - update transaction
-- `GET /api/transactions/[id]` - get one transaction
-- `PATCH /api/transactions/[id]` - partial update (validated)
-- `DELETE /api/transactions/[id]` - delete transaction
-- `GET /api/settings` - get settings
-- `PUT /api/settings` - update settings
-- `GET /api/exchange-rates` - get exchange rates
-- `PUT /api/exchange-rates` - update exchange rates
-- `GET /api/portfolio` - summary, allocation, performance
-- `GET /api/backup` - export backup JSON
-- `POST /api/import` - import backup JSON
-- `POST /api/import/csv` - import CSV transactions
-- `GET /api/reports/tax?year=YYYY` - tax report for a year
-- `GET /api/reports/export?year=YYYY&format=csv|json` - export report file
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` / `PUT` | `/api/prices` | Read / replace price map |
+| `POST` | `/api/prices/refresh` | Refresh registered Kraken-supported prices |
+| `GET` / `POST` / `PUT` | `/api/transactions` | List / create / update |
+| `GET` / `PATCH` / `DELETE` | `/api/transactions/[id]` | Single transaction |
+| `GET` / `PUT` | `/api/settings` | App settings |
+| `GET` / `PUT` | `/api/exchange-rates` | FX rates |
+| `GET` | `/api/portfolio` | Summary, allocation, performance |
+| `GET` | `/api/backup` | Export backup JSON |
+| `POST` | `/api/import` | Import backup JSON |
+| `POST` | `/api/import/csv` | Import transactions CSV |
+| `GET` | `/api/reports/tax?year=YYYY` | Tax report |
+| `GET` | `/api/reports/export?year=YYYY&format=csv\|json` | Export report file |
 
 ## Example transaction
 
@@ -156,32 +190,34 @@ Transactions and prices are normalized via exchange rates for consistent portfol
 }
 ```
 
-## Fee in another asset (example: BNB)
+### Fee paid in another asset
 
-If fee is paid in crypto instead of fiat, provide:
+If the fee is paid in crypto (for example `BNB`), set:
 
-- `fee_asset`: e.g. `BNB`
-- `fee_price_per_unit`: price of 1 `fee_asset` at transaction time, in transaction currency
+- `fee_asset` — e.g. `BNB`
+- `fee_price_per_unit` — price of 1 fee asset at trade time, in the transaction currency
 
 This keeps fee accounting and cost basis accurate.
 
-## Project structure (short)
+## Project structure
 
 ```text
 src/
   app/               # Next.js App Router pages + API routes
-  components/        # Reusable UI/layout/forms
+  components/        # UI / layout / forms
   lib/
     db.ts            # Prisma Postgres client
-    storage.ts       # App data access (Prisma)
-    engine/          # Cost basis + portfolio computation
+    storage.ts       # Data access
+    engine/          # Cost basis + portfolio
+    import/          # CSV / Kraken parsers
+    krakenPrices.ts  # Public Kraken ticker client
     schemas.ts       # Zod validation
-    fx.ts            # Currency conversion helpers
+    fx.ts            # Currency helpers
   types/             # Shared TypeScript types
 prisma/
   contract.prisma    # Prisma 8 data contract
-migrations/          # Planned schema migrations
-docker-compose.yml   # Local PostgreSQL
+migrations/          # Schema migrations
+docker-compose.yml   # Local PostgreSQL 17
 ```
 
 ## Tech stack
@@ -196,7 +232,18 @@ docker-compose.yml   # Local PostgreSQL
 - Recharts
 - Vitest
 
-## Notes
+## Contributing
 
-- This project is intended for educational and personal tracking use.
-- Tax outputs can help reporting workflows, but they are not tax/legal advice.
+Issues and pull requests are welcome. For larger changes, open an issue first so we can align on scope.
+
+Before opening a PR:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

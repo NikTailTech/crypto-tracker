@@ -79,6 +79,13 @@ export default function PricesPage() {
   };
 
   const handleRefreshKraken = async () => {
+    if (Object.keys(prices).length === 0) {
+      setMessage(
+        "Add at least one token in Prices before refreshing from Kraken.",
+      );
+      return;
+    }
+
     setRefreshing(true);
     setMessage(null);
     try {
@@ -87,14 +94,19 @@ export default function PricesPage() {
         error?: string;
         prices?: PricesMultiMap;
         updatedAt?: string;
+        updatedAssets?: string[];
       };
       if (!res.ok) {
         setMessage(data.error ?? "Failed to refresh from Kraken");
         return;
       }
       await loadPrices();
+      const assets =
+        data.updatedAssets && data.updatedAssets.length > 0
+          ? data.updatedAssets.join(", ")
+          : "supported assets";
       setMessage(
-        `Updated BTC, ETH, ADA, USD from Kraken${
+        `Updated ${assets} from Kraken${
           data.updatedAt ? ` · ${new Date(data.updatedAt).toLocaleString()}` : ""
         }.`,
       );
@@ -150,10 +162,14 @@ export default function PricesPage() {
       <Card title="Current prices">
         <p className="text-sm text-zinc-500 mb-4">
           Store CHF, EUR, and USD quotes per asset. Portfolio valuation prefers
-          CHF. Use Refresh from Kraken for BTC, ETH, ADA, and USD.
+          CHF. Add the tokens you track first, then use Refresh from Kraken for
+          supported assets (BTC, ETH, ADA, USD).
         </p>
         {entries.length === 0 ? (
-          <p className="text-zinc-500">No prices yet. Refresh or add one below.</p>
+          <p className="text-zinc-500">
+            No prices yet. Add at least one token below before refreshing from
+            Kraken.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

@@ -1,0 +1,2 @@
+"txid","ordertxid","pair","aclass","subclass","time","type","ordertype","price","cost","fee","vol","margin","misc","ledgers","posttxid","posstatuscode","cprice","ccost","cfee","cvol","cmargin","net","trades"
+"TUNK-1","O1","XYZ/CHF","forex","crypto","2024-02-01 12:00:00.0000","buy","limit",10.00000,50.00000,0.10000,5.00000000,0.00000,"","L1","P1","","","","","","","",""

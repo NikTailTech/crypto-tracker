@@ -1,0 +1,4 @@
+"txid","ordertxid","pair","aclass","subclass","time","type","ordertype","price","cost","fee","vol","margin","misc","ledgers","posttxid","posstatuscode","cprice","ccost","cfee","cvol","cmargin","net","trades"
+"TDATE-1","O1","BTC/CHF","forex","crypto","2024-04-01 08:00:00.1234","buy","limit",40000.00000,40.00000,0.10000,0.00100000,0.00000,"","L1","P1","","","","","","","",""
+"TDATE-2","O2","ETH/CHF","forex","crypto","2024-04-02T09:15:30Z","buy","limit",2000.00000,20.00000,0.05000,0.01000000,0.00000,"","L2","P2","","","","","","","",""
+"TDATE-3","O3","ADA/CHF","forex","crypto","2024-04-03 10:00:00+00:00","buy","limit",0.50000,5.00000,0.01000,10.00000000,0.00000,"","L3","P3","","","","","","","",""

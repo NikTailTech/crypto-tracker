@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: crypto-tracker
+  namespace: crypto-tracker
+  labels:
+    app.kubernetes.io/name: crypto-tracker
+    app.kubernetes.io/component: app
+  annotations:
+    # Traefik (k3s default) and nginx both honor this host rule.
+    # Adjust the class / annotations for your ingress controller if needed.
+    kubernetes.io/ingress.class: traefik
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: crypto-tracker.example.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: crypto-tracker
+                port:
+                  name: http

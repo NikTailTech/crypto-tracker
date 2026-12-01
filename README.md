@@ -85,6 +85,51 @@ npm test             # Vitest suite
 npm run prisma:emit  # Regenerate contract.json / contract.d.ts
 ```
 
+## Deploy to Kubernetes (k3s)
+
+Manifests live under `k8s/` and are applied with Kustomize (`kubectl apply -k k8s/`).
+
+1. **Copy and edit the Secret** (gitignored; never commit real credentials):
+
+   ```bash
+   cp k8s/secret.example.yaml k8s/secret.yaml
+   # set POSTGRES_PASSWORD / DATABASE_URL — for the in-cluster DB, keep the
+   # host as crypto-tracker-postgres
+   ```
+
+2. **Point at your cluster** (k3s example):
+
+   ```bash
+   export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+   ```
+
+3. **Apply manifests** (namespace, ConfigMap, Secret, Postgres StatefulSet, migrate Job, app Deployment/Service/Ingress):
+
+   ```bash
+   kubectl apply -k k8s/
+   ```
+
+4. **Wait for Postgres, then ensure migrations finished** (re-run the Job if you apply again later):
+
+   ```bash
+   kubectl -n crypto-tracker rollout status statefulset/crypto-tracker-postgres
+   kubectl -n crypto-tracker wait --for=condition=complete job/crypto-tracker-migrate --timeout=180s
+   kubectl -n crypto-tracker rollout status deployment/crypto-tracker
+   ```
+
+5. **Reach the app** via the Ingress host `crypto-tracker.example.local` (add it to `/etc/hosts` pointing at your node, or change the host in `k8s/ingress.yaml`). Or port-forward:
+
+   ```bash
+   kubectl -n crypto-tracker port-forward svc/crypto-tracker 3000:80
+   curl -sS http://127.0.0.1:3000/api/health
+   ```
+
+Notes:
+
+- The bundled Postgres StatefulSet is for demos / single-node k3s. Prefer a **managed PostgreSQL** for production and point `DATABASE_URL` at it (you can drop `postgres.yaml` from `kustomization.yaml`).
+- App pods set `SKIP_DB_MIGRATE=1`; schema changes go through `migrate-job.yaml` (`prisma db migrate`).
+- Image: `ghcr.io/niktailtech/crypto-tracker:latest` (published by the Release workflow).
+
 ## Privacy and security
 
 - Designed for **local / self-hosted** use. There is no multi-user auth layer.

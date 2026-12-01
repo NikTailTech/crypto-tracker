@@ -58,3 +58,7 @@ migrations/snapshots/.tmp-*
 
 # leftover local json dumps (not used; source of truth is PostgreSQL)
 /data/
+
+# Kubernetes secrets (copy from k8s/secret.example.yaml)
+/k8s/secret.yaml
+

@@ -144,3 +144,35 @@ jobs:
         env:
           # Build does not need a live DB; provide a placeholder for modules that read env.
           DATABASE_URL: postgresql://crypto:crypto_dev_password@localhost:5432/crypto_tracker?schema=public
+
+  k8s-validate:
+    name: Kubernetes validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform and kustomize
+        env:
+          KUBECONFORM_VERSION: "0.6.7"
+          KUSTOMIZE_VERSION: "5.4.3"
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar xz -C /tmp
+          sudo mv /tmp/kubeconform /usr/local/bin/kubeconform
+          curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            | tar xz -C /tmp
+          sudo mv /tmp/kustomize /usr/local/bin/kustomize
+          kubeconform -v
+          kustomize version
+      - name: Prepare secret for kustomize
+        run: cp k8s/secret.example.yaml k8s/secret.yaml
+      - name: Validate manifests with kubeconform
+        run: |
+          # Individual committed manifests (including the example Secret)
+          kubeconform -strict -summary \
+            -ignore-filename-pattern 'kustomization\.yaml$' \
+            -ignore-filename-pattern 'secret\.yaml$' \
+            k8s/
+
+          # Fully rendered Kustomize output
+          kustomize build k8s/ | kubeconform -strict -summary
+

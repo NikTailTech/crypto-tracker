@@ -1,0 +1,61 @@
+# Apply (or re-apply) after Postgres is ready and before / during app rollout:
+#   kubectl -n crypto-tracker delete job crypto-tracker-migrate --ignore-not-found
+#   kubectl apply -k k8s/
+# Uses Prisma 8: `prisma db migrate` (not legacy `prisma migrate deploy`).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: crypto-tracker-migrate
+  namespace: crypto-tracker
+  labels:
+    app.kubernetes.io/name: crypto-tracker
+    app.kubernetes.io/component: migrate
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: crypto-tracker
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/niktailtech/crypto-tracker:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - npx prisma db migrate --db "$DATABASE_URL" --yes
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: crypto-tracker-secrets
+                  key: DATABASE_URL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

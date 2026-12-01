@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+build
+coverage
+package-lock.json
+prisma/contract.d.ts
+prisma/contract.json
+migrations/snapshots
+.agents
+.claude
+.cursor
+.devin

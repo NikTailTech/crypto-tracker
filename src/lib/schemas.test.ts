@@ -34,7 +34,7 @@ const validSettings = {
 describe("transactionSchema", () => {
   it("accepts a valid transaction", () => {
     expect(validateTransaction(validTransaction)).toMatchObject({
-      id: "tx-BROKEN-ON-PURPOSE",
+      id: "tx-1",
       asset: "BTC",
     });
   });

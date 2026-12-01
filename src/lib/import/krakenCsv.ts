@@ -16,9 +16,12 @@ export function isKrakenSpotTradesCsv(headers: string[]): boolean {
 }
 
 /** Kraken trade times are UTC without a timezone suffix. */
-export function parseKrakenTime(raw: string): string {
+export function parseKrakenTime(
+  raw: string,
+  now: () => Date = () => new Date(),
+): string {
   const trimmed = raw.trim();
-  if (!trimmed) return new Date().toISOString();
+  if (!trimmed) return now().toISOString();
   const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
   const normalized = trimmed.replace(" ", "T");
   const date = new Date(hasZone ? normalized : `${normalized}Z`);

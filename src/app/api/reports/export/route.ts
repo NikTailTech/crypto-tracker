@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
 import { readTransactions, readSettings, readExchangeRates } from "@/lib/storage";
-import { runCostBasis } from "@/lib/engine/costBasis";
-import { formatDate } from "@/lib/format";
-import { convertTransactionToCurrency } from "@/lib/fx";
+import {
+  buildTaxReport,
+  formatTaxReportCsv,
+  formatTaxReportJson,
+  resolveReportYear,
+} from "@/lib/reports/taxReport";
 
-export function escapeCsvValue(value: string): string {
-  if (/[",\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
+export { escapeCsvValue } from "@/lib/reports/taxReport";
 
 /**
  * GET ?year=2024&format=csv
@@ -23,53 +21,22 @@ export async function GET(request: Request) {
       readExchangeRates(),
     ]);
 
-    const normalizedTransactions = transactions.map((tx) =>
-      convertTransactionToCurrency(tx, "CHF", exchangeRates),
-    );
-
     const { searchParams } = new URL(request.url);
-    const yearParam = searchParams.get("year");
-    const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
+    const year = resolveReportYear(searchParams.get("year"));
+    if (year == null) {
+      return NextResponse.json({ error: "Invalid year" }, { status: 400 });
+    }
     const format = searchParams.get("format") ?? "json";
 
-    const currentPrices: Record<string, string> = {};
-    for (const tx of normalizedTransactions) {
-      if (tx.asset && tx.price_per_unit)
-        currentPrices[tx.asset] = tx.price_per_unit;
-    }
-
-    const result = runCostBasis(
-      normalizedTransactions,
-      settings.cost_basis_method,
-      currentPrices,
-    );
-
-    const eventsInYear = result.realized_events.filter(
-      (e) => new Date(e.date).getFullYear() === year,
-    );
+    const report = buildTaxReport({
+      transactions,
+      settings,
+      exchangeRates,
+      year,
+    });
 
     if (format === "csv") {
-      const headers = [
-        "Date",
-        "Asset",
-        "Amount",
-        "Cost Basis",
-        "Proceeds",
-        "Realized Gain/Loss",
-      ];
-      const rows = eventsInYear.map((e) =>
-        [
-          formatDate(e.date),
-          e.asset,
-          e.amount,
-          e.cost_basis,
-          e.proceeds,
-          e.realized_gain_loss,
-        ]
-          .map((v) => escapeCsvValue(String(v)))
-          .join(","),
-      );
-      const csv = [headers.join(","), ...rows].join("\n");
+      const csv = formatTaxReportCsv(report);
       return new NextResponse(csv, {
         headers: {
           "Content-Type": "text/csv",
@@ -78,16 +45,7 @@ export async function GET(request: Request) {
       });
     }
 
-    const report = {
-      year,
-      method: settings.cost_basis_method,
-      currency: "CHF",
-      events: eventsInYear,
-      total_realized_gain_loss: result.total_realized_gain_loss,
-      total_fees_paid: result.total_fees_paid,
-    };
-
-    return new NextResponse(JSON.stringify(report, null, 2), {
+    return new NextResponse(formatTaxReportJson(report), {
       headers: {
         "Content-Type": "application/json",
         "Content-Disposition": `attachment; filename="tax-report-${year}.json"`,

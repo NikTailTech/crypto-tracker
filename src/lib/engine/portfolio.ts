@@ -131,6 +131,11 @@ export function computeAssetAllocation(
   }));
 }
 
+export interface PerformanceOverTimeOptions {
+  /** Injected clock so the trailing "Now" point is deterministic in tests. */
+  now?: () => Date;
+}
+
 /**
  * Performance over time: portfolio value at each transaction date (and today).
  * Uses FIFO for consistency.
@@ -138,7 +143,9 @@ export function computeAssetAllocation(
 export function computePerformanceOverTime(
   transactions: Transaction[],
   currentPrices: Record<string, string>,
+  options?: PerformanceOverTimeOptions,
 ): PerformancePoint[] {
+  const now = options?.now ?? (() => new Date());
   const sortedTx = [...transactions].sort(
     (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
   );
@@ -181,7 +188,7 @@ export function computePerformanceOverTime(
     (s, e) => s.plus(e.realized_gain_loss),
     d(0),
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = now().toISOString().slice(0, 10);
   if (today !== lastDate) {
     points.push({
       date: today,

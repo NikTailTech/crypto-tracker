@@ -63,28 +63,19 @@ export interface KrakenPriceRefreshResult {
   updatedAt: string;
 }
 
+export interface FetchKrakenPricesDeps {
+  fetch?: typeof fetch;
+  now?: () => Date;
+}
+
 /**
- * Fetch BTC/ETH/ADA/USD last prices in CHF, EUR, and USD from Kraken public API.
- * ADA/CHF and USD/EUR are derived when Kraken has no direct pair.
+ * Map a Kraken ticker `result` object into app prices / FX rates.
+ * Pure aside from the injected `updatedAt` timestamp string.
  */
-export async function fetchKrakenPrices(): Promise<KrakenPriceRefreshResult> {
-  const res = await fetch(`${KRAKEN_TICKER_URL}?pair=${TICKER_PAIRS}`, {
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`Kraken ticker HTTP ${res.status}`);
-  }
-
-  const body = (await res.json()) as {
-    error?: string[];
-    result?: KrakenTickerResult;
-  };
-  if (body.error && body.error.length > 0) {
-    throw new Error(`Kraken ticker error: ${body.error.join(", ")}`);
-  }
-  const result = body.result ?? {};
-
+export function mapKrakenTickerToPrices(
+  result: KrakenTickerResult,
+  updatedAt: string,
+): KrakenPriceRefreshResult {
   const btcChf = requirePrice("BTC/CHF", lastTrade(result, ["XBTCHF"]));
   const btcEur = requirePrice(
     "BTC/EUR",
@@ -133,6 +124,40 @@ export async function fetchKrakenPrices(): Promise<KrakenPriceRefreshResult> {
       "USD/CHF": usdChf,
       "CHF/USD": q(toDecimalString(d(1).div(usdChf))),
     },
-    updatedAt: new Date().toISOString(),
+    updatedAt,
   };
+}
+
+/**
+ * Fetch BTC/ETH/ADA/USD last prices in CHF, EUR, and USD from Kraken public API.
+ * ADA/CHF and USD/EUR are derived when Kraken has no direct pair.
+ *
+ * Inject `fetch` / `now` in tests so this never needs Next.js or a live network.
+ */
+export async function fetchKrakenPrices(
+  deps: FetchKrakenPricesDeps = {},
+): Promise<KrakenPriceRefreshResult> {
+  const fetchFn = deps.fetch ?? fetch;
+  const now = deps.now ?? (() => new Date());
+
+  const res = await fetchFn(`${KRAKEN_TICKER_URL}?pair=${TICKER_PAIRS}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Kraken ticker HTTP ${res.status}`);
+  }
+
+  const body = (await res.json()) as {
+    error?: string[];
+    result?: KrakenTickerResult;
+  };
+  if (body.error && body.error.length > 0) {
+    throw new Error(`Kraken ticker error: ${body.error.join(", ")}`);
+  }
+
+  return mapKrakenTickerToPrices(
+    body.result ?? {},
+    now().toISOString(),
+  );
 }

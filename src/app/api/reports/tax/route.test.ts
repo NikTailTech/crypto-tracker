@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitTermGains } from "./route";
+import { splitTermGains } from "@/lib/reports/taxReport";
 import type { RealizedEvent } from "../../../../types";
 
 describe("splitTermGains", () => {

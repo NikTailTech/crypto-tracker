@@ -1,0 +1,5 @@
+"txid","refid","time","type","subtype","aclass","subclass","asset","wallet","amount","fee","balance","amountusd","feeusd","balanceusd","feecurrency"
+"LDEP-1","FTdep","2024-01-01 07:00:00","deposit","","currency","fiat","CHF","spot / main",1000.0000,0,1000.0000,1280,0,1280,""
+"LTRD-CHF","TTRADE-1","2024-01-02 08:00:00","trade","tradespot","currency","fiat","CHF","spot / main",-400.0000,1.0000,599.0000,-512,1.28,767,"CHF"
+"LTRD-BTC","TTRADE-1","2024-01-02 08:00:00","trade","tradespot","currency","crypto","BTC","spot / main",0.0100000000,0,0.0100000000,400,0,400,""
+"LREW-1","RFWD","2024-01-03 09:00:00","earn","reward","currency","crypto","ADA","spot / main",10.00000000,0,10.00000000,5,0,5,"ADA"

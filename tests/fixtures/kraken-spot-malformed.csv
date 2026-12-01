@@ -1,0 +1,4 @@
+"txid","ordertxid","pair","aclass","subclass","time","type","ordertype","price","cost","fee","vol","margin","misc","ledgers","posttxid","posstatuscode","cprice","ccost","cfee","cvol","cmargin","net","trades"
+"TBAD-1","O1","NOT-A-PAIR","forex","crypto","2024-01-15 10:30:00.0000","buy","limit",40000.00000,200.00000,0.50000,0.00500000,0.00000,"","L1","P1","","","","","","","",""
+"TBAD-2","O2","BTC/CHF","forex","crypto","not-a-date","buy","limit",40000.00000,200.00000,0.50000,0.00500000,0.00000,"","L2","P2","","","","","","","",""
+"","","","","","","","","","","","","","","","","","","","","","",""

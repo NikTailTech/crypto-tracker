@@ -51,34 +51,6 @@ function feeValueInReportingCurrency(tx: Transaction): Decimal {
   return d(tx.fee);
 }
 
-/** Build lots from transactions (acquisitions only), sorted by date for FIFO/LIFO */
-function buildLots(transactions: Transaction[]): InternalLot[] {
-  const lots: InternalLot[] = [];
-  for (const tx of transactions) {
-    if (!isAcquisition(tx.type)) continue;
-    const amount = d(tx.amount);
-    if (amount.lte(0)) continue;
-    const feeValue = feeValueInReportingCurrency(tx);
-    const totalCost = d(tx.total_value).plus(feeValue);
-    const costBasis = totalCost;
-    const feeAllocated = feeValue;
-    lots.push({
-      id: `lot-${tx.id}`,
-      asset: tx.asset,
-      amount,
-      costBasis,
-      dateAcquired: tx.date,
-      feeAllocated,
-      sourceTransactionId: tx.id,
-    });
-  }
-  return lots.sort(
-    (a, b) => new Date(a.dateAcquired).getTime() - new Date(b.dateAcquired).getTime()
-  );
-}
-
-/** Allocate fee proportionally to cost basis (fee adds to basis) - already included in buildLots */
-
 /** FIFO: consume oldest lots first */
 function consumeLotsFIFO(
   lots: Map<string, InternalLot[]>,

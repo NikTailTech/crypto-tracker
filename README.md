@@ -1,7 +1,6 @@
 # Crypto Tracker
 
 [![CI](https://github.com/NikTailTech/crypto-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/NikTailTech/crypto-tracker/actions/workflows/ci.yml)
-[![Release](https://github.com/NikTailTech/crypto-tracker/actions/workflows/release.yml/badge.svg)](https://github.com/NikTailTech/crypto-tracker/actions/workflows/release.yml)
 
 Self-hosted portfolio tracker for crypto transactions: decimal-safe cost basis (FIFO / LIFO / average), Kraken CSV import, live prices, and tax export — backed by PostgreSQL and packaged for Docker / Kubernetes.
 
@@ -41,7 +40,7 @@ flowchart LR
 | Validation / math | Zod, decimal.js |
 | Charts | Recharts |
 | Tests | Vitest (unit + integration), Playwright (e2e) |
-| Delivery | Docker (standalone image), GitHub Actions → GHCR, Kubernetes / k3s |
+| Delivery | Docker (standalone image), GitHub Actions CI, Kubernetes / k3s |
 
 ## Getting started
 
@@ -96,9 +95,7 @@ On every pull request and push to `main`, [CI](.github/workflows/ci.yml) runs in
 5. Production `next build`  
 6. Kubernetes manifest validation (`kubeconform` + `kustomize build`)
 
-When CI succeeds on `main` (and on `v*.*.*` tags), [Release](.github/workflows/release.yml) builds with Docker Buildx and pushes to **GitHub Container Registry**:
-
-`ghcr.io/niktailtech/crypto-tracker` — tags: commit SHA, `latest` (main), and semver for version tags.
+Deploy however you prefer (for example `git pull` + `docker compose` on your own server). There is no image push to GHCR.
 
 ## Deployment (Kubernetes / k3s)
 
@@ -128,6 +125,13 @@ Manifests are under [`k8s/`](k8s/) (Kustomize).
    ```
 
 Prefer a **managed Postgres** in production; the bundled StatefulSet is for demos. App pods use `SKIP_DB_MIGRATE=1`; schema updates go through `migrate-job.yaml`.
+
+Build and load the app image yourself (manifests use `crypto-tracker:latest`):
+
+```bash
+docker build -t crypto-tracker:latest .
+# for k3s: docker save crypto-tracker:latest | sudo k3s ctr images import -
+```
 
 ## Design decisions
 

@@ -9,7 +9,7 @@ import {
   isKrakenLedgerCsv,
   parseKrakenLedgerCsv,
 } from "@/lib/import/krakenLedger";
-import { escapeCsvValue } from "../../reports/export/route";
+import { escapeCsvValue } from "@/lib/reports/taxReport";
 
 describe("CSV helpers", () => {
   it("normalizes European and standard decimal formats", () => {

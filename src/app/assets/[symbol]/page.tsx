@@ -70,7 +70,7 @@ export default function AssetPage() {
             <p className="text-xs uppercase tracking-wider text-zinc-500">
               Balance
             </p>
-            <p className="mt-1 text-xl font-semibold">
+            <p className="mt-1 text-xl font-semibold" data-testid="asset-balance">
               {formatNumber(holding.amount)}
             </p>
           </Card>
@@ -78,10 +78,14 @@ export default function AssetPage() {
             <p className="text-xs uppercase tracking-wider text-zinc-500">
               Cost basis
             </p>
-            <p className="mt-1 text-xl font-semibold text-zinc-300">
+            <p
+              className="mt-1 text-xl font-semibold text-zinc-300"
+              data-testid="asset-cost-basis"
+            >
               {formatCurrency(holding.cost_basis)}
             </p>
           </Card>
+
           <Card>
             <p className="text-xs uppercase tracking-wider text-zinc-500">
               Current value

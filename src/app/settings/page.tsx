@@ -140,12 +140,17 @@ export default function SettingsPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-zinc-100">Settings</h1>
-        <Button onClick={handleSave} disabled={saving}>
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          data-testid="settings-save"
+        >
           {saving ? "Saving…" : "Save"}
         </Button>
       </div>
       {message && (
         <p
+          data-testid="settings-message"
           className={
             message.startsWith("Settings saved")
               ? "text-(--accent)"
@@ -266,6 +271,7 @@ export default function SettingsPage() {
             </label>
             <select
               value={settings.cost_basis_method}
+              data-testid="settings-cost-basis-method"
               onChange={(e) =>
                 update(
                   "cost_basis_method",

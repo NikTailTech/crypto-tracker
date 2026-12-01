@@ -137,12 +137,14 @@ export default function TransactionsPage() {
             type="file"
             accept=".csv,text/csv"
             className="hidden"
+            data-testid="transactions-import-input"
             onChange={handleImportFile}
           />
           <Button
             variant="secondary"
             size="sm"
             disabled={importing}
+            data-testid="transactions-import-button"
             onClick={() => fileInputRef.current?.click()}
           >
             {importing ? "Importing…" : "Import CSV"}
@@ -160,7 +162,9 @@ export default function TransactionsPage() {
       </div>
 
       {importMessage && (
-        <p className="text-sm text-zinc-400">{importMessage}</p>
+        <p className="text-sm text-zinc-400" data-testid="transactions-import-message">
+          {importMessage}
+        </p>
       )}
 
       <Card>
@@ -212,7 +216,7 @@ export default function TransactionsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm" data-testid="transactions-table">
             <thead>
               <tr className="border-b border-zinc-700 text-zinc-400">
                 <th className="pb-2 pr-4 font-medium">Date</th>

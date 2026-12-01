@@ -34,7 +34,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build && npx next start -H 127.0.0.1 -p ${PORT}`,
+    command:
+      process.env.E2E_SKIP_BUILD === "1"
+        ? `npx next start -H 127.0.0.1 -p ${PORT}`
+        : `npm run build && npx next start -H 127.0.0.1 -p ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
@@ -45,3 +48,4 @@ export default defineConfig({
     },
   },
 });
+

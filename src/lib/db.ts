@@ -22,3 +22,10 @@ export function getDb() {
 
   return db;
 }
+
+/** Close the cached client so the next `getDb()` reconnects (used by integration tests). */
+export async function closeDb(): Promise<void> {
+  if (!db) return;
+  await db.close();
+  db = undefined;
+}

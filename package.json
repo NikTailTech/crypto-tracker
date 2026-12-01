@@ -13,6 +13,7 @@
     "test": "vitest run --config vitest.unit.config.ts",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:test:migrate": "prisma db migrate --db \"$DATABASE_URL_TEST\" --yes",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --config vitest.unit.config.ts --coverage",
     "postinstall": "prisma skills sync || exit 0",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.0.18",

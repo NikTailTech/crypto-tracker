@@ -10,11 +10,39 @@ services:
       POSTGRES_DB: crypto_tracker
 
     ports:
-      - "5432:5432"
+      # Host 5432 is often taken by other local Postgres instances.
+      - "5433:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crypto -d crypto_tracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crypto-tracker-app
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      DATABASE_URL: postgresql://crypto:crypto_dev_password@postgres:5432/crypto_tracker?schema=public
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:

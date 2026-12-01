@@ -1,0 +1,46 @@
+# dependencies & build output
+node_modules
+.next
+out
+build
+coverage
+playwright-report
+test-results
+blob-report
+
+# git / editor / local tooling
+.git
+.github
+.agents
+.claude
+.cursor
+.devin
+.vscode
+.idea
+.prisma
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# docs & misc
+docs
+data
+*.md
+!README.md
+Dockerfile
+dockerfile
+docker-compose*.yml
+.nvmrc
+.prettierignore
+.prettierrc*
+eslint.config.*
+vitest*.ts
+playwright.config.*
+e2e
+**/*.test.ts
+**/*.test.tsx
+**/__tests__
+agent-transcripts
+terminals

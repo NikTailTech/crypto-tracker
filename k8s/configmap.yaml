@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crypto-tracker-config
+  namespace: crypto-tracker
+  labels:
+    app.kubernetes.io/name: crypto-tracker
+    app.kubernetes.io/component: app
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+  # Migrations run via the migrate Job, not the app entrypoint.
+  SKIP_DB_MIGRATE: "1"

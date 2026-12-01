@@ -162,6 +162,7 @@ export default function DashboardPage() {
               Cash (realized)
             </p>
             <p
+              data-testid="dashboard-realized-profit"
               className={`mt-1.5 text-xl font-semibold ${
                 parseFloat(summary.realized_profit) >= 0 ? positive : negative
               }`}
@@ -220,7 +221,10 @@ export default function DashboardPage() {
           </h2>
           <Card>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[200px] text-left text-sm">
+              <table
+                className="w-full min-w-[200px] text-left text-sm"
+                data-testid="dashboard-holdings-table"
+              >
                 <thead>
                   <tr className="border-b border-zinc-700 text-zinc-400">
                     <th className="pb-2 pr-3 font-medium sm:pb-3 sm:pr-4">Asset</th>
@@ -231,6 +235,7 @@ export default function DashboardPage() {
                   {allocation.map((a) => (
                     <tr
                       key={a.symbol}
+                      data-testid={`dashboard-holding-${a.symbol}`}
                       className="border-b border-zinc-800/80 transition hover:bg-zinc-800/30"
                     >
                       <td className="py-2 pr-3 font-medium text-zinc-200 sm:py-3 sm:pr-4">
@@ -338,12 +343,14 @@ export default function DashboardPage() {
               {methods.map((m) => (
                 <tr
                   key={m}
+                  data-testid={`dashboard-strategy-${m}`}
                   className="border-b border-zinc-800/80 transition hover:bg-zinc-800/30"
                 >
                   <td className="py-2 pr-3 font-medium text-zinc-200 capitalize sm:py-3 sm:pr-4">
                     {m.replace("_", " ")}
                   </td>
                   <td
+                    data-testid={`dashboard-strategy-${m}-realized`}
                     className={`py-2 pr-3 sm:py-3 sm:pr-4 ${
                       parseFloat(strat[m].total_realized_gain_loss) >= 0
                         ? positive

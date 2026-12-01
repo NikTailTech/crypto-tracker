@@ -41,13 +41,20 @@ export default function ReportsPage() {
     fetchReport();
   }, [year]);
 
-  const downloadCsv = () => {
-    window.open(`/api/reports/export?year=${year}&format=csv`, "_blank");
+  const triggerDownload = (format: "csv" | "json") => {
+    const a = document.createElement("a");
+    a.href = `/api/reports/export?year=${year}&format=${format}`;
+    a.download =
+      format === "csv"
+        ? `taxable-events-${year}.csv`
+        : `tax-report-${year}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
-  const downloadJson = () => {
-    window.open(`/api/reports/export?year=${year}&format=json`, "_blank");
-  };
+  const downloadCsv = () => triggerDownload("csv");
+  const downloadJson = () => triggerDownload("json");
 
   return (
     <div className="space-y-8">
@@ -57,6 +64,7 @@ export default function ReportsPage() {
           <label className="text-sm text-zinc-500">Year</label>
           <select
             value={year}
+            data-testid="reports-year-select"
             onChange={(e) => setYear(parseInt(e.target.value, 10))}
             className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm"
           >
@@ -66,10 +74,20 @@ export default function ReportsPage() {
               </option>
             ))}
           </select>
-          <Button variant="secondary" size="sm" onClick={downloadCsv}>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="reports-export-csv"
+            onClick={downloadCsv}
+          >
             Export CSV
           </Button>
-          <Button variant="secondary" size="sm" onClick={downloadJson}>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="reports-export-json"
+            onClick={downloadJson}
+          >
             Download report (JSON)
           </Button>
         </div>
@@ -90,7 +108,10 @@ export default function ReportsPage() {
               <p className="text-xs uppercase tracking-wider text-zinc-500">
                 Cost basis method
               </p>
-              <p className="mt-1 text-xl font-semibold capitalize">
+              <p
+                className="mt-1 text-xl font-semibold capitalize"
+                data-testid="reports-method"
+              >
                 {report.method.replace("_", " ")}
               </p>
             </Card>
@@ -99,6 +120,7 @@ export default function ReportsPage() {
                 Short-term gain/loss
               </p>
               <p
+                data-testid="reports-short-term"
                 className={`mt-1 text-xl font-semibold ${
                   parseFloat(report.total_short_term_gain) >= 0
                     ? "text-green-400"
@@ -113,6 +135,7 @@ export default function ReportsPage() {
                 Long-term gain/loss
               </p>
               <p
+                data-testid="reports-long-term"
                 className={`mt-1 text-xl font-semibold ${
                   parseFloat(report.total_long_term_gain) >= 0
                     ? "text-green-400"

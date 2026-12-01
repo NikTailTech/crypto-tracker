@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/transactions", label: "Transactions" },
-  { href: "/prices", label: "Prices" },
-  { href: "/reports", label: "Reports" },
-  { href: "/settings", label: "Settings" },
+  { href: "/dashboard", label: "Dashboard", testId: "nav-dashboard" },
+  { href: "/transactions", label: "Transactions", testId: "nav-transactions" },
+  { href: "/prices", label: "Prices", testId: "nav-prices" },
+  { href: "/reports", label: "Reports", testId: "nav-reports" },
+  { href: "/settings", label: "Settings", testId: "nav-settings" },
 ];
 
 interface NavProps {
@@ -42,10 +42,11 @@ export function Nav({ mobileOpen = false, onMobileClose }: NavProps) {
           </button>
         )}
       </div>
-      {links.map(({ href, label }) => (
+      {links.map(({ href, label, testId }) => (
         <Link
           key={href}
           href={href}
+          data-testid={testId}
           onClick={onMobileClose}
           className={`block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
             pathname === href

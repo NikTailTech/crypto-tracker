@@ -29,7 +29,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: ghcr.io/niktailtech/crypto-tracker:latest
+          # Build locally: docker build -t crypto-tracker:latest .
+          image: crypto-tracker:latest
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
